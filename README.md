@@ -68,7 +68,9 @@ The AI-disclosure sentence is in the footer only. Fonts: Playpen Sans (SIL OFL, 
 ## Trailer
 `data/site.json` has `trailerUrl` and `trailerPoster` (both `null`). When the owner approves the short trailer, host it and set `trailerUrl`; the home play section then shows a "Watch the trailer" button. Nothing is shown until then.
 
-## Migration (owner steps, see docs/site/PITCH.md)
-1. New Vercel project for this repo (apex + www). Output directory `dist`, build command `node build.mjs`.
-2. The game project keeps its deployment and gets `play.fluffstead.com`; game links to privacy/terms become absolute URLs on www; the old `/privacy.html` and `/terms.html` on the game domain redirect.
-3. Supabase Site URL / redirect URLs, Google OAuth branding links and origins are updated by the owner after the subdomain is live.
+## Deploy (done 2026-12-19)
+* Vercel project `fluffstead-site` (team that owns the domain), Git: github.com/Eezzop/fluffstead-site `main`, framework Other, build command `node build.mjs`, output `dist` (also in the generated `vercel.json`), no env vars. Every push to `main` deploys.
+* Domains on this project: `www.fluffstead.com` (primary), `fluffstead.com` (308 to www), `fluffstead-site.vercel.app`. The game project keeps `play.fluffstead.com` and `fluffstead.vercel.app`.
+* `vercel.json` (generated) also 301-redirects `/privacy.html` -> `/privacy/` and `/terms.html` -> `/terms/` (old links, Google OAuth consent screen).
+* Before a push: `npm run check`, and the repo is public: no keys, no personal data (run `node ../idle-game/scripts/secret-scan.mjs --all --root .`).
+* Owner steps after the switch (Supabase, Google console): docs/site/MIGRATION_DONE.md.
