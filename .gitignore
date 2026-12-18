@@ -2,3 +2,6 @@ dist/
 node_modules/
 *.log
 .chrome-profile/
+.fonts-eval/
+.preview/
+.preview-manifest.json

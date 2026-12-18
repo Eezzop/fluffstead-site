@@ -41,3 +41,20 @@ for f in ['og-image.png', 'icon.svg', 'apple-touch-icon.png', 'icon-192.png']:
 for d, _, fs in os.walk(OUT):
     total += sum(os.path.getsize(os.path.join(d, f)) for f in fs)
 print('public/img total KB:', round(total / 1024))
+
+# --- revision 2: egg avatar logo + favicons, store phone screenshots, still hero for the footer scene ---
+from PIL import ImageDraw
+av = Image.open(os.path.join(ROOT, '..', 'docs', 'brand', 'fluffstead', 'avatar_800x800.png')).convert('RGBA')
+crop = av.crop((78, 78, 722, 722))
+mask = Image.new('L', crop.size, 0); ImageDraw.Draw(mask).ellipse((0, 0, crop.size[0] - 1, crop.size[1] - 1), fill=255); crop.putalpha(mask)
+for n in (96, 192): save(crop.resize((n, n), Image.LANCZOS), os.path.join(OUT, 'logo-%d.webp' % n), quality=90)
+pub = os.path.join(ROOT, 'public')
+crop.resize((48, 48), Image.LANCZOS).save(os.path.join(pub, 'favicon-48.png'), optimize=True)
+crop.resize((32, 32), Image.LANCZOS).save(os.path.join(pub, 'favicon-32.png'), optimize=True)
+crop.resize((192, 192), Image.LANCZOS).save(os.path.join(pub, 'icon-192.png'), optimize=True)
+av.resize((180, 180), Image.LANCZOS).convert('RGB').save(os.path.join(pub, 'apple-touch-icon.png'), optimize=True)
+STORE = os.path.join(ROOT, '..', 'fluffstead-android', 'store', 'phone_screenshots')
+for src, name in {'03_hatch_reveal': 'phone-hatch', '05_pet_growth': 'phone-growth', '07_kitchen': 'phone-kitchen'}.items():
+    save(Image.open(os.path.join(STORE, src + '.png')).convert('RGB').resize((400, 711), Image.LANCZOS), os.path.join(OUT, 'shots', name + '.webp'), quality=72)
+h = Image.open(os.path.join(GAME, 'assets', 'hero', 'idle.png')).convert('RGBA'); h = h.crop(h.getbbox()); h.thumbnail((200, 200), Image.LANCZOS)
+save(h, os.path.join(OUT, 'hero-idle.webp'), quality=84)

@@ -117,8 +117,11 @@ async function commonHomeChecks(pg, label, { mobile }) {
   check(cta.t === 'Play free in your browser' && cta.h === 'https://play.fluffstead.com', `${label}: primary CTA text and link`);
   check(cta.bottom <= (mobile ? 812 : 900), `${label}: CTA visible without scrolling`);
   // touch targets
-  const small = await pg.eval(`[...document.querySelectorAll('.site-header a,.site-header button,.btn,.site-footer a,.mini-pets a')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return [e.textContent.trim().slice(0,24),Math.round(r.width),Math.round(r.height)]}).filter(([,w,h])=>w<44||h<44)`);
+  const small = await pg.eval(`[...document.querySelectorAll('.site-header a,.site-header button,.btn,.site-footer a,.mini-pets a,.music')].filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return [e.textContent.trim().slice(0,24),Math.round(r.width),Math.round(r.height)]}).filter(([,w,h])=>w<44||h<44)`);
   check(small.length === 0, `${label}: touch targets >= 44x44${small.length ? ' -> ' + JSON.stringify(small) : ''}`);
+  // header: no solid band, frosted pills, egg logo
+  const hd = await pg.eval(`(()=>{const h=document.querySelector('.site-header');const g=document.querySelector('.site-header .glass');const l=document.querySelector('.site-header .brand img');return {bg:getComputedStyle(h).backgroundColor,bf:getComputedStyle(g).backdropFilter,ga:getComputedStyle(g).backgroundColor,logo:l.naturalWidth,pos:getComputedStyle(h).position,ev:getComputedStyle(h).pointerEvents}})()`);
+  check(hd.bg === 'rgba(0, 0, 0, 0)' && /blur/.test(hd.bf) && /0\.9/.test(hd.ga) && hd.logo >= 96 && hd.pos === 'sticky', `${label}: header translucent with frosted pills and the egg logo`);
   // every beat reachable, text becomes visible when scrolled to
   const n = await pg.eval(`document.querySelectorAll('.beat').length`);
   check(n === 8, `${label}: 8 beats`);
@@ -129,6 +132,13 @@ async function commonHomeChecks(pg, label, { mobile }) {
     const st = await pg.eval(`(()=>{const p=document.querySelectorAll('.beat .panel')[${i}];const r=p.getBoundingClientRect();return {op:getComputedStyle(p).opacity,inView:r.top<innerHeight&&r.bottom>0,txt:p.innerText.length}})()`);
     check(Number(st.op) === 1 && st.inView && st.txt > 20, `${label}: beat ${i} text visible`);
   }
+  await pg.scrollTo(0);
+  // footer: still runner scene and the big final CTA
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight'));
+  await sleep(500);
+  const ft = await pg.eval(`(()=>{const b=document.querySelector('.final .btn');const r=b.getBoundingClientRect();const run=document.querySelector('#runner');return {t:b.textContent,h:b.getAttribute('href'),w:Math.round(r.width),ht:Math.round(r.height),vis:r.top>=0&&r.bottom<=innerHeight,runner:run.getBoundingClientRect().height,crew:run.querySelectorAll('.crew').length,live:run.classList.contains('live'),over:document.documentElement.scrollWidth>innerWidth+1}})()`);
+  check(ft.t === 'Play free in your browser' && ft.h === 'https://play.fluffstead.com' && ft.ht >= 60 && ft.vis, `${label}: big final CTA visible at the bottom (${ft.w}x${ft.ht})`);
+  check(ft.runner >= 140 && ft.crew === 5 && !ft.live && !ft.over, `${label}: still runner scene above the footer links (no world runner here)`);
   await pg.scrollTo(0);
 }
 
@@ -146,6 +156,7 @@ async function scenarioMobile() {
   check(await pg.eval(`document.querySelector('.menu-btn').getAttribute('aria-expanded') === 'true' && getComputedStyle(document.getElementById('site-menu')).display !== 'none'`), 'mobile: menu opens');
   const links = await pg.eval(`[...document.querySelectorAll('#site-menu a')].map(a=>{const r=a.getBoundingClientRect();return [a.textContent,Math.round(r.height)]})`);
   check(links.length === 4 && links.every(l => l[1] >= 44), 'mobile: 4 menu links (community stays hidden), each >= 44px high');
+  check(await pg.eval(`(()=>{const r=document.getElementById('site-menu').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})()`), 'mobile: menu dropdown stays inside the viewport');
   await pg.eval(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
   check(await pg.eval(`getComputedStyle(document.getElementById('site-menu')).display === 'none'`), 'mobile: Escape closes the menu');
   await pg.click('.menu-btn');
@@ -184,7 +195,7 @@ async function scenarioReduced() {
   console.log('reduced motion');
   const pg = await Page.open(cdp, { w: 375, h: 812, mobile: true, reduced: true, init: FAKE_WORLD });
   await pg.goto(URL0 + '/');
-  check(await pg.eval(`!document.documentElement.classList.contains('reveal') && !document.documentElement.classList.contains('stage-on') && !document.querySelector('.stage') && !document.querySelector('canvas')`), 'reduced: no reveal, no stage, no canvas even if a world exists');
+  check(await pg.eval(`!document.documentElement.classList.contains('reveal') && !document.documentElement.classList.contains('stage-on') && !document.querySelector('.stage') && !document.querySelector('.stage canvas')`), 'reduced: no reveal, no stage, no canvas even if a world exists');
   check(await pg.eval(`[...document.querySelectorAll('.panel')].every(p=>getComputedStyle(p).opacity==='1')`), 'reduced: all text panels visible at once');
   check(await pg.eval(`getComputedStyle(document.documentElement).scrollBehavior === 'auto'`), 'reduced: no smooth scrolling');
   check(await pg.eval('window.__calls.length === 0'), 'reduced: world never created');
@@ -216,10 +227,12 @@ async function scenarioNoJs() {
   check(await pg.eval('document.querySelectorAll(".pet").length') === 25, 'no-js: pets page renders');
 }
 
-const FAKE_WORLD = `window.__calls=[];window.__FLUFFSTEAD_TEST_WORLD__={createWorld(canvas,opts){window.__calls.push(['create',JSON.stringify(opts)]);
+const fakeWorld = ({ runner = true, onMusic = false } = {}) => `window.__calls=[];window.__FLUFFSTEAD_TEST_WORLD__={${runner ? `createFooterRunner(canvas,opts){window.__calls.push(['runner',JSON.stringify(opts)]);canvas.width=64;canvas.height=32;
+  return {ready:new Promise(r=>setTimeout(r,100)),setActive(b){window.__calls.push(['runnerActive',b])},dispose(){window.__calls.push(['runnerDispose'])}}},` : ''}createWorld(canvas,opts){window.__calls.push(['create',JSON.stringify(opts)]);
   canvas.width=64;canvas.height=64;const c=canvas.getContext('2d');c.fillStyle='#8fb996';c.fillRect(0,0,64,64);
   return {ready:new Promise(r=>setTimeout(r,150)),setProgress(p){window.__p=p},setSection(i){window.__calls.push(['section',i])},pointer(x,y){window.__calls.push(['pointer',x,y])},
-  setMusic(b){window.__calls.push(['music',b])},resize(){window.__calls.push(['resize'])},dispose(){window.__calls.push(['dispose'])}}}};`;
+  setMusic(b){window.__calls.push(['music',b])},${onMusic ? 'onMusicChange(cb){window.__musicCb=cb;return ()=>{}},' : ''}resize(){window.__calls.push(['resize'])},dispose(){window.__calls.push(['dispose'])}}}};`;
+const FAKE_WORLD = fakeWorld();
 
 async function scenarioStage() {
   console.log('stage mode with a fake world (contract check)');
@@ -244,11 +257,38 @@ async function scenarioStage() {
   check(await pg.eval(`!document.querySelector('.music').hidden`), 'stage: music button shown once the world is ready');
   await pg.click('.music');
   check(await pg.eval(`window.__calls.some(c=>c[0]==='music'&&c[1]===true) && document.querySelector('.music').getAttribute('aria-pressed')==='true'`), 'stage: music button toggles setMusic(true)');
+  check(await pg.eval(`document.querySelector('.music use').getAttribute('href')==='#i-music' && /on/.test(document.querySelector('.music span').textContent)`), 'stage: music button shows the note icon and "on" state');
+  const mb = await pg.eval(`(()=>{const r=document.querySelector('.music').getBoundingClientRect();return [r.width,r.height]})()`);
+  check(mb[0] >= 44 && mb[1] >= 44, 'stage: music button is at least 44x44');
   await pg.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 300, y: 300 }); await sleep(200);
   check(await pg.eval(`window.__calls.some(c=>c[0]==='pointer')`), 'stage: pointer events forwarded');
   await pg.scrollTo(await pg.eval(`document.querySelector('.after').offsetTop`)); await sleep(300);
   check(await pg.eval(`(()=>{const a=document.querySelector('.after').getBoundingClientRect();return a.top<=0 && getComputedStyle(document.querySelector('.after')).backgroundColor!=='rgba(0, 0, 0, 0)'})()`), 'stage: opaque content section covers the stage after the story');
+  // footer runner: created lazily when the footer comes near, active while visible, paused after
+  check(await pg.eval(`!window.__calls.some(c=>c[0]==='runner')`), 'runner: not created before the footer is near');
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1200);
+  check(await pg.eval(`window.__calls.some(c=>c[0]==='runner')`) && await pg.eval(`document.querySelector('#runner').classList.contains('live')`), 'runner: createFooterRunner called and the canvas goes live');
+  check(await pg.eval(`window.__calls.filter(c=>c[0]==='runnerActive').pop()[1]`) === true, 'runner: active while on screen');
+  await pg.scrollTo(0); await sleep(600);
+  check(await pg.eval(`window.__calls.filter(c=>c[0]==='runnerActive').pop()[1]`) === false, 'runner: paused when off screen');
   cleanConsole(pg, 'stage');
+}
+
+async function scenarioMusicSync() {
+  console.log('music button follows world.onMusicChange');
+  const pg = await Page.open(cdp, { w: 375, h: 812, mobile: true, init: fakeWorld({ runner: false, onMusic: true }) });
+  await pg.goto(URL0 + '/', 2500);
+  await pg.scrollTo(await pg.eval(`document.querySelectorAll('.beat')[5].offsetTop`)); await sleep(500);
+  await pg.click('.music');
+  check(await pg.eval(`document.querySelector('.music').getAttribute('aria-pressed')`) === 'false', 'music: a click alone does not flip the state when the world reports it');
+  await pg.eval('window.__musicCb(true)');
+  check(await pg.eval(`document.querySelector('.music').getAttribute('aria-pressed')==='true' && document.querySelector('.music use').getAttribute('href')==='#i-music'`), 'music: onMusicChange(true) paints the button');
+  await pg.eval('window.__musicCb(false)');
+  check(await pg.eval(`document.querySelector('.music').getAttribute('aria-pressed')==='false' && document.querySelector('.music use').getAttribute('href')==='#i-music-off'`), 'music: onMusicChange(false) paints it off');
+  // no createFooterRunner in this world: the still scene stays and nothing breaks
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1000);
+  check(await pg.eval(`!document.querySelector('#runner').classList.contains('live')`), 'runner: graceful fallback when the world has no createFooterRunner');
+  cleanConsole(pg, 'music sync');
 }
 
 async function scenarioWorldFails() {
@@ -293,6 +333,7 @@ try {
   await scenarioNoWebGL();
   await scenarioNoJs();
   await scenarioStage();
+  await scenarioMusicSync();
   await scenarioWorldFails();
   await scenarioRealWorld();
 } catch (e) {

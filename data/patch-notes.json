@@ -2,46 +2,25 @@
   "entries": [
     {
       "date": "2026-12-18",
-      "title": "Save your ranch, with privacy and terms pages",
-      "tags": ["cloud save", "legal"],
+      "title": "First publication",
+      "tags": ["launch"],
       "items": [
-        "Optional cloud save: sign in with Google from the mailbox to keep your ranch between devices. The game still opens and plays with no account.",
-        "You can delete your account and cloud data from inside the game.",
-        "The privacy page and the terms of use are written in plain language and linked from the game."
-      ]
-    },
-    {
-      "date": "2026-12-18",
-      "title": "Music, offline play and installing",
-      "tags": ["audio", "offline"],
-      "items": [
-        "Gentle generative music with an on/off toggle. It starts on your first tap or key press, never on its own.",
-        "The game now works offline and can be installed on your phone or desktop from the browser.",
-        "The hatchery shows colour baby portraits for the species you have met, and growth stages have their own 3D models.",
-        "A share image and proper app icons for links and your home screen."
-      ]
-    },
-    {
-      "date": "2026-12-18",
-      "title": "Kitchen, atelier and the daily market",
-      "tags": ["ranch", "gameplay"],
-      "items": [
-        "Animal bond from level 1 to 5: pet, brush, play and serve meals to grow it. Bonded friends make products such as fluff, eggs, milk, feathers and nectar.",
-        "A kitchen with a small garden and 12 dishes, each with a real effect.",
-        "An atelier where you craft 16 outfits: hats, scarves, capes and glasses.",
-        "Letters in the mailbox, helpers that work a station, and a daily market with six fresh cards."
-      ]
-    },
-    {
-      "date": "2026-12-17",
-      "title": "The ranch goes 3D",
-      "tags": ["world", "3D"],
-      "items": [
-        "The ranch is now a real 3D low-poly world with two terraces, stone stairs, fences, lanterns and a locked gate at the back.",
-        "You walk the whole ranch as the farmer: tap to move, or hold and drag. On keyboards use the arrow keys or WASD.",
-        "If your device cannot run 3D, the game falls back to the 2D ranch on its own.",
-        "Calm dusk and night looks with glowing lamps."
+        "Fluffstead is a free, cosy idle ranch game that plays in your browser, on phone and desktop. The ranch is a low-poly 3D world, with an automatic 2D fallback if your device cannot show 3D.",
+        "25 pet species, from common to legendary. Each one hatches as a baby and grows through four stages: baby, young, adult and elder.",
+        "Animal bond from level 1 to 5: pet, brush, play and serve meals. Bonded friends make fluff, eggs, milk, feathers or nectar, and from level 3 they can work as helpers.",
+        "A kitchen with a small garden and 12 dishes, and an atelier where you craft 16 outfits: hats, scarves, capes and glasses. Dye your friends in colours you like.",
+        "A daily market with six fresh cards, and letters in the mailbox with small requests that never expire.",
+        "Walk the whole ranch as the farmer: two terraces, stone stairs, fences, lanterns, dusk and night looks, and a locked gate at the back.",
+        "Gentle generative music with an on/off toggle that starts with your first tap or key press.",
+        "Offline play, and you can install the game from your browser. Your friends keep making things while you are away, for up to about four hours at a time.",
+        "Your ranch is saved on your device, with no account needed. An optional cloud save with Google sign-in keeps it between devices, and you can delete your account and cloud data from inside the game.",
+        "No real-money purchases and no real ads yet. Privacy and terms pages are written in plain language."
       ]
     }
-  ]
+  ],
+  "next": {
+    "title": "What's next",
+    "note": "Planned, not promised.",
+    "items": ["An Android app", "More outfits and more species", "Community events"]
+  }
 }

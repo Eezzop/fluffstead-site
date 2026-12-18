@@ -16,7 +16,9 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 export const site = json('data/site.json');
 export const nav = json('data/nav.json');
 export const pets = json('data/pets.json').species;
-export const patchNotes = json('data/patch-notes.json').entries;
+const patchNotesData = json('data/patch-notes.json');
+export const patchNotes = patchNotesData.entries;
+export const patchNext = patchNotesData.next;
 export const faq = json('data/faq.json').items;
 
 // ---------------------------------------------------------------- templating
@@ -35,14 +37,21 @@ const RARITY_NOTE = {
   legendary: 'The rarest friends on the ranch.',
 };
 const STAGE_NAMES = ['baby', 'young', 'adult', 'elder'];
+// the game's rarity language (idle-game/index.html RSTARS + .tc/.tr/.te/.tl): 1 to 4 filled stars in a rarity colour
+const RSTARS = { common: 1, rare: 2, epic: 3, legendary: 4 };
+const RCLS = { common: 'tc', rare: 'tr', epic: 'te', legendary: 'tl' };
+export function starsHtml(r) {
+  const n = RSTARS[r], label = `${r[0].toUpperCase() + r.slice(1)}, ${n} star${n > 1 ? 's' : ''}`;
+  return `<span class="stars ${RCLS[r]}" role="img" aria-label="${label}">${'<svg class="i fill" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-star"/></svg>'.repeat(n)}</span>`;
+}
 
 function petCard(p) {
   const stages = STAGE_NAMES.map((s, i) =>
     `<li><img src="/img/stages/${p.id}-${i}.webp" alt="" width="48" height="48" loading="lazy" decoding="async"${i ? ' class="sil"' : ''}><span>${s}</span></li>`).join('');
   return `<article class="pet" id="${p.id}">
-<div class="pet-art"><img src="/img/pets/${p.id}.webp" alt="${esc(p.name)}, a ${esc(p.kind)}" width="160" height="160" loading="lazy" decoding="async"></div>
-<h3>${esc(p.name)}</h3>
-<p class="meta"><span class="rar rar-${p.rarity}">${p.rarity}</span><span>${esc(p.kind)}</span></p>
+<img class="pet-img" src="/img/pets/${p.id}.webp" alt="${esc(p.name)}, a ${esc(p.kind)}" width="160" height="160" loading="lazy" decoding="async">
+<h3>${esc(p.name)} ${starsHtml(p.rarity)}</h3>
+<p class="meta">${esc(p.kind)}</p>
 <p>${esc(p.text)}</p>
 <ol class="stages" aria-label="Growth stages of ${esc(p.name)}">${stages}</ol>
 </article>`;
@@ -52,7 +61,7 @@ function petsGrid() {
   return RARITY_ORDER.map(r => {
     const list = pets.filter(p => p.rarity === r);
     return `<section class="rarity" aria-labelledby="r-${r}">
-<h2 id="r-${r}">${r[0].toUpperCase() + r.slice(1)} <small>${list.length} species</small></h2>
+<h2 id="r-${r}">${r[0].toUpperCase() + r.slice(1)} ${starsHtml(r)} <small>${list.length} species</small></h2>
 <p class="lede">${RARITY_NOTE[r]}</p>
 <div class="pet-grid">${list.map(petCard).join('\n')}</div>
 </section>`;
@@ -64,12 +73,22 @@ function collectGrid() {
     `<li><a href="/pets/#${p.id}" aria-label="${esc(p.name)}"><img src="/img/stages/${p.id}-0.webp" alt="" width="48" height="48" loading="lazy" decoding="async"></a></li>`).join('')}</ul>`;
 }
 
+function nextHtml() {
+  const n = patchNotesData.next;
+  if (!n) return '';
+  return `<section class="next" aria-labelledby="h-next">
+<h2 id="h-next">${esc(n.title)}</h2>
+<p class="lede">${esc(n.note)}</p>
+<ul class="next-list">${n.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+</section>`;
+}
+
 function patchNotesHtml() {
   return patchNotes.map(e => `<article class="note">
 <header><time datetime="${e.date}">${e.date}</time>${e.version ? `<span class="ver">${esc(e.version)}</span>` : ''}</header>
 <h2>${esc(e.title)}</h2>
 <ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
-<p class="tags">${e.tags.map(t => `<span>${esc(t)}</span>`).join('')}</p>
+<p class="tags">${e.tags.map(t => esc(t)).join(', ')}</p>
 </article>`).join('\n');
 }
 
@@ -85,9 +104,19 @@ function navHtml(currentId) {
 
 function footerHtml() {
   const links = nav.footer.filter(i => i.enabled !== false).map(i => `<li><a href="${i.href}">${esc(i.label)}</a></li>`).join('');
+  const crew = ['mochi', 'biscuit', 'ember', 'pip', 'quack'].map((id, i) => `<img class="crew c${i}" src="/img/pets/${id}.webp" alt="" width="64" height="64" loading="lazy" decoding="async">`).join('');
   return `<footer class="site-footer">
+<div class="runner" id="runner" aria-hidden="true">
+<div class="scene"><img class="hero" src="/img/hero-idle.webp" alt="" width="46" height="80" loading="lazy" decoding="async">${crew}</div>
+<canvas class="runner-canvas"></canvas>
+</div>
+<section class="final wrap" aria-labelledby="h-final">
+<h2 id="h-final">Come back inside.</h2>
+<p>Free, in your browser, on your phone or your computer.</p>
+<p><a class="btn primary big" href="${site.playUrl}">Play free in your browser</a></p>
+</section>
 <div class="wrap foot-grid">
-<div><a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span>Fluffstead</span></a>
+<div><a class="brand" href="/"><img src="/img/logo-96.webp" alt="" width="36" height="36"><span>Fluffstead</span></a>
 <p>${esc(site.tagline)}</p></div>
 <nav aria-label="Footer"><ul>${links}<li><a href="mailto:${site.email}">Contact: ${site.email}</a></li></ul></nav>
 <p class="ai">${esc(site.aiSentence)}</p>
@@ -148,7 +177,7 @@ function stripMissingPosters(html) {
 
 function buildPage(pg, layout) {
   const body = stripMissingPosters(render(read(`src/pages/${pg.file}.html`), {
-    pets_grid: petsGrid(), collect_grid: collectGrid(), patch_notes: patchNotesHtml(), faq_list: faqHtml(),
+    pets_grid: petsGrid(), collect_grid: collectGrid(), patch_notes: patchNotesHtml(), patch_next: nextHtml(), faq_list: faqHtml(),
     play_url: site.playUrl, email: site.email, trailer: trailerBlock(), pet_count: String(pets.length), ai_sentence: site.aiSentence,
   }));
   const canonical = site.url + (pg.path === '/404.html' ? '/' : pg.path);
@@ -246,7 +275,7 @@ export function writeVercelJson() {
       { source: '/(.*)/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
       { source: '/(css|js)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=3600, stale-while-revalidate=86400' }] },
       { source: '/(img|vendor|world|fonts)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
-      { source: '/(og-image.png|icon.svg|icon-192.png|apple-touch-icon.png)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
+      { source: '/(og-image.png|favicon-32.png|favicon-48.png|icon-192.png|apple-touch-icon.png)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
     ],
   };
   writeFileSync(join(ROOT, 'vercel.json'), JSON.stringify(cfg, null, 2) + '\n');

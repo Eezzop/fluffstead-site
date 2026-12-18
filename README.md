@@ -13,6 +13,17 @@ npm run check     # build + test + smoke
 ```
 Node 22 or newer. No `npm install` needed (there is nothing to install).
 
+## Private preview (no deploy)
+```
+node scripts/make-preview.mjs            # builds dist/, writes .preview/ (relative URLs, glb models as base64 text) + .preview-manifest.json
+node scripts/make-preview.mjs --no-build --serve --port 4180 --prefix /preview-x/   # optional: test the copy under a path prefix
+```
+`.preview/` is a throw-away copy (gitignored; dist/ and the sources are untouched). It exists because the claude.ai artifact host serves
+files from a sub-path and cannot serve `.glb`: root-absolute URLs become relative (pages link to `pets/index.html`), `main.js` resolves
+the world URL against the document, and each model becomes `name.glb.txt` (base64) decoded by a patched `models.js`. Play links to
+https://play.fluffstead.com stay absolute. To refresh the artifact "Fluffstead site (preview)", run the first command, then ask Claude to
+republish `.preview-manifest.json` (mode replace) to the same artifact. Limits: 256 files, 32 MiB per file.
+
 ## Layout
 | Path | What |
 |---|---|
@@ -20,7 +31,7 @@ Node 22 or newer. No `npm install` needed (there is nothing to install).
 | `src/pages/*.html` | page bodies; `{{{pets_grid}}}`, `{{{patch_notes}}}`, `{{{faq_list}}}`, `{{{collect_grid}}}` are filled from `data/` |
 | `src/css/site.css` | the only stylesheet (tokens at the top: cream, sage, peach, powder blue; pills for buttons, 20px cards) |
 | `src/js/` | `nav.js` (menu), `story.js` (scroll progress + beat observer), `main.js` (home controller), `world-stub.js` |
-| `data/` | `patch-notes.json`, `pets.json`, `faq.json`, `nav.json`, `site.json`. Edit these to change content, no code |
+| `data/` | `patch-notes.json` (entries + the "What's next" block), `pets.json`, `faq.json`, `nav.json`, `site.json`. Edit these to change content, no code |
 | `public/` | copied as is: share image, icons, `img/` (pets, growth stages, real game screenshots as WebP) |
 | `vendor/three/` | Three.js r187 bundle copied from the game (loaded lazily, only by the world; import map `three`) |
 | `world/` | owned by the world agent; copied to `dist/world/` when present (docs, tools and tests are skipped) |
@@ -37,6 +48,8 @@ Node 22 or newer. No `npm install` needed (there is nothing to install).
 `createWorld(canvas, {quality: 'low'|'medium'|'high', reducedMotion: false}) -> {ready, setProgress(p), setSection(i), pointer(x, y), setMusic(bool), resize(), dispose()}`.
 * The home page imports the entry listed in `<body data-world>` (the first existing of `world/index.js`, `world/world.js`, `world/src/index.js`).
 * `p` is 0 at the top of the page and 1 when the last beat's top reaches the top of the viewport. All 8 beats have the same height, so beat `i` is centred at `p = i / 7`. `setSection(i)` fires when beat `i` crosses the middle of the viewport.
+* Optional: `world.onMusicChange(cb)` (the Music button then follows the world's own state) and `world.musicOn`; `createFooterRunner(canvas, {quality, reducedMotion})` exported next to `createWorld` returns `{ready, setActive(bool) | pause()/resume(), dispose()}`. Both are used when present, the site falls back gracefully when absent. The runner is created lazily when the footer comes near the viewport (home page only) and `setActive(false)` is called while it is off screen.
+* On screens narrower than 860 px the poster `N-portrait.webp` is used when it exists.
 * `pointer(x, y)` is in -1..1 over the viewport. `setMusic` is only ever called from the "Music" button (off by default, the button appears after `ready`).
 * If `ready` rejects or takes more than 20 s, or the benchmark is slow, the site removes the stage and shows the posters.
 * Test seam: `window.__FLUFFSTEAD_TEST_WORLD__ = {createWorld}` injects a fake world; `= false` forces poster mode.

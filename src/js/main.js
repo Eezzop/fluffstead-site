@@ -12,7 +12,16 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Posters that do not exist (yet) simply vanish; the gradient behind them stays.
 function hideBroken(img) { img.addEventListener('error', () => { img.style.visibility = 'hidden'; }, { once: true }); }
-document.querySelectorAll('.poster img').forEach(hideBroken);
+const narrow = matchMedia('(max-width: 859px)').matches;
+const portraitOf = src => (narrow && src && /\/\d\.webp$/.test(src) ? src.replace(/\.webp$/, '-portrait.webp') : src);
+// on narrow screens use world/posters/N-portrait.webp; if that file is missing, fall back to the landscape poster
+function usePortrait(img) {
+  const orig = img.dataset.orig || img.getAttribute('src'), p = portraitOf(orig);
+  img.dataset.orig = orig;
+  if (p && p !== orig) { img.addEventListener('error', () => { img.src = orig; hideBroken(img); }, { once: true }); img.src = p; }
+  else hideBroken(img);
+}
+document.querySelectorAll('.poster img').forEach(usePortrait);
 
 let progressStory;
 const chips = [...document.querySelectorAll('.stage-chips li')];
@@ -22,8 +31,9 @@ function setupReveal() {
   const panels = [...document.querySelectorAll('.panel')];
   panels[0]?.classList.add('in');
   html.classList.add('reveal');
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.25 });
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.2 });
   panels.slice(1).forEach(p => io.observe(p));
+  document.querySelectorAll('.bento li, .gallery img').forEach(el => io.observe(el));
 }
 
 function webgl2Available() {
@@ -43,6 +53,8 @@ function qualityHint() {
   return 'high';
 }
 
+let modPromise;
+const getWorldModule = () => modPromise || (modPromise = loadWorldModule());
 async function loadWorldModule() {
   // test seam: tests inject a fake world object, or `false` to force poster mode
   if (globalThis.__FLUFFSTEAD_TEST_WORLD__ === false) return { createWorld: createStubWorld };
@@ -68,7 +80,7 @@ function benchmark(frames = 30, warmup = 8) {
 
 async function startStage() {
   let mod;
-  try { mod = await loadWorldModule(); } catch (e) { console.warn('world module failed to load, keeping posters'); return; }
+  try { mod = await getWorldModule(); } catch (e) { console.warn('world module failed to load, keeping posters'); return; }
   if (!mod || typeof mod.createWorld !== 'function' || mod.createWorld === createStubWorld) return;
 
   // Build the fixed stage: poster layers first (so the page never shows an empty backdrop), canvas on top.
@@ -78,8 +90,8 @@ async function startStage() {
   const layers = beats.map((b, i) => {
     const l = document.createElement('div');
     l.className = 'layer beat-' + i;
-    const src = b.querySelector('.poster img')?.getAttribute('src');
-    if (src) { const im = document.createElement('img'); im.alt = ''; im.src = src; im.decoding = 'async'; hideBroken(im); l.append(im); }
+    const src = b.querySelector('.poster img')?.dataset.orig;
+    if (src) { const im = document.createElement('img'); im.alt = ''; im.src = src; im.decoding = 'async'; usePortrait(im); l.append(im); }
     stage.append(l);
     return l;
   });
@@ -136,13 +148,24 @@ async function startStage() {
   addEventListener('pagehide', () => { try { world.dispose(); } catch {} }, { once: true });
 
   if (musicBtn) {
-    let on = false;
-    musicBtn.hidden = false;
-    musicBtn.addEventListener('click', () => {
-      on = !on;
-      world.setMusic(on);
+    const use = musicBtn.querySelector('use'), label = musicBtn.querySelector('span');
+    let on = !!world.musicOn;
+    const paint = v => {
+      on = !!v;
       musicBtn.setAttribute('aria-pressed', String(on));
-      musicBtn.textContent = on ? 'Music: on' : 'Music: off';
+      use?.setAttribute('href', on ? '#i-music' : '#i-music-off');
+      if (label) label.textContent = on ? 'Music: on' : 'Music: off';
+    };
+    paint(on);
+    musicBtn.hidden = false;
+    // world.onMusicChange(cb) keeps the button in step if the world starts or stops the music itself; without it we track the click
+    const unsub = typeof world.onMusicChange === 'function' ? world.onMusicChange(paint) : null;
+    if (typeof unsub === 'function') cleanup.push(unsub);
+    musicBtn.addEventListener('click', async () => {
+      const next = !on;
+      let r;
+      try { r = await world.setMusic(next); } catch { r = false; }
+      if (!unsub) paint(typeof r === 'boolean' ? r : next);
     });
   }
   world.setSection(section);
@@ -157,7 +180,39 @@ function startProgressOnly() {
   });
 }
 
+// Footer runner: a live canvas from world.createFooterRunner(canvas, opts) when the world provides it, else the still scene stays.
+// It loads only when the footer is near the screen and is paused while off-screen.
+async function startRunner() {
+  const el = document.getElementById('runner');
+  const canvas = el?.querySelector('canvas');
+  if (!el || !canvas) return;
+  let runner, mod;
+  try { mod = await getWorldModule(); } catch { return; }
+  if (!mod || typeof mod.createFooterRunner !== 'function') return;
+  try { runner = mod.createFooterRunner(canvas, { quality: qualityHint(), reducedMotion: false }); } catch (e) { console.warn('footer runner off: ' + (e && e.message)); return; }
+  if (!runner) return;
+  try { await Promise.race([runner.ready || Promise.resolve(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000))]); }
+  catch (e) { console.warn('footer runner off: ' + (e && e.message)); try { runner.dispose?.(); } catch {} return; }
+  el.classList.add('live');
+  const setActive = on => {
+    if (typeof runner.setActive === 'function') runner.setActive(on);
+    else if (on) (runner.resume || runner.start)?.call(runner);
+    else (runner.pause || runner.stop)?.call(runner);
+  };
+  const vis = new IntersectionObserver(es => es.forEach(e => setActive(e.isIntersecting)), { threshold: 0.01 });
+  vis.observe(el);
+  document.addEventListener('visibilitychange', () => setActive(!document.hidden && el.getBoundingClientRect().top < innerHeight));
+  addEventListener('pagehide', () => { try { runner.dispose?.(); } catch {} }, { once: true });
+}
+function watchRunner() {
+  const el = document.getElementById('runner');
+  if (!el || reduced || !(webgl2Available() || globalThis.__FLUFFSTEAD_TEST_WORLD__)) return;
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); startRunner(); } }, { rootMargin: '300px 0px' });
+  io.observe(el);
+}
+
 if (!reduced) {
+  watchRunner();
   setupReveal();
   startProgressOnly();
   if (webgl2Available() || globalThis.__FLUFFSTEAD_TEST_WORLD__) {

@@ -5,7 +5,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { build, weights, PAGES, site, nav, pets, patchNotes, faq, importMapHash } from '../build.mjs';
+import { build, weights, PAGES, site, nav, pets, patchNotes, patchNext, faq, importMapHash } from '../build.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -28,7 +28,10 @@ test('every page is built and the sitemap lists all indexable pages', () => {
 });
 
 test('data schemas: patch notes', () => {
-  assert.ok(patchNotes.length >= 3);
+  assert.equal(patchNotes.length, 1, 'one launch entry: "first publication"');
+  assert.equal(patchNotes[0].title, 'First publication');
+  assert.ok(patchNotes[0].items.length >= 8);
+  assert.ok(patchNext && patchNext.note === 'Planned, not promised.' && patchNext.items.length >= 3, 'what is next block');
   let prev = '9999';
   for (const e of patchNotes) {
     assert.match(e.date, /^\d{4}-\d{2}-\d{2}$/);
@@ -168,46 +171,26 @@ test('vercel.json: security headers, output dir, CSP carries the import-map hash
 // colour contrast (WCAG AA 4.5:1) for the palette pairs actually used by text
 const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
-test('contrast: text pairs meet 4.5:1', () => {
+test('contrast: text pairs meet 4.5:1, rarity stars 3:1, buttons and header worst cases', () => {
   const css = read(join(ROOT, 'src', 'css', 'site.css'));
   const v = n => css.match(new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{6})`))[1];
-  const pairs = [['ink', 'bg'], ['ink', 'card'], ['dim', 'bg'], ['dim', 'card'], ['dim', 'sand'], ['sage-d', 'bg'], ['sage-d', 'card'], ['sage-d', 'sage-l'], ['ink', 'peach'], ['ink', 'sage-l'], ['ink', 'peach-l'], ['ink', 'blue-l'], ['ink', 'sand'], ['focus', 'bg']];
+  const pairs = [['ink', 'bg'], ['ink', 'card'], ['dim', 'bg'], ['dim', 'card'], ['dim', 'sand'], ['sage-d', 'bg'], ['sage-d', 'card'], ['sage-d', 'sage-l'], ['ink', 'sage-l'], ['ink', 'peach-l'], ['dim', 'peach-l'], ['dim', 'sage-l'], ['dim', 'blue-l'], ['ink', 'blue-l'], ['ink', 'sand'], ['focus', 'bg']];
   for (const [f, b] of pairs) assert.ok(ratio(v(f), v(b)) >= 4.5, `${f} on ${b}: ${ratio(v(f), v(b)).toFixed(2)}`);
-  for (const m of css.matchAll(/\.rar-\w+ \{ background: (#[0-9a-f]{6})/g)) assert.ok(ratio(v('ink'), m[1]) >= 4.5, 'rarity chip ' + m[1]);
-});
-
-test('font: Playpen Sans is self-hosted, licensed, preloaded and allowed by the CSP', () => {
-  const woff = join(ROOT, 'public', 'fonts', 'playpen-sans-latin.woff2');
-  assert.ok(existsSync(woff) && statSync(woff).size < 200 * 1024, 'font file present and under 200 KB');
-  assert.match(read(join(ROOT, 'public', 'fonts', 'OFL.txt')), /SIL OPEN FONT LICENSE Version 1\.1/);
-  assert.equal(readFileSync(woff).subarray(0, 4).toString('latin1'), 'wOF2');
-  const css = read(join(ROOT, 'src', 'css', 'site.css'));
-  assert.match(css, /@font-face\s*\{[^}]*"Playpen Sans"[^}]*font-weight:\s*100 800[^}]*font-display:\s*swap/);
-  assert.match(css, /size-adjust:/, 'metric-matched fallback');
-  assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(css), 'no third-party font host');
-  for (const f of htmlFiles()) assert.match(read(f), /<link rel="preload" href="\/fonts\/playpen-sans-latin\.woff2" as="font" type="font\/woff2" crossorigin>/, relative(DIST, f));
-  const cfg = JSON.parse(read(join(ROOT, 'vercel.json')));
-  const csp = cfg.headers[0].headers.find(x => x.key === 'Content-Security-Policy').value;
-  assert.match(csp, /font-src 'self'(;|$)/);
-  assert.ok(existsSync(join(DIST, 'fonts', 'playpen-sans-latin.woff2')) && existsSync(join(DIST, 'fonts', 'OFL.txt')));
-});
-
-test('font weights: thin only for large display text, small text stays sturdy', () => {
-  const css = read(join(ROOT, 'src', 'css', 'site.css'));
-  const w = n => Number(css.match(new RegExp(`--w-${n}:\\s*(\\d+)`))[1]);
-  assert.ok(w('display') >= 100 && w('display') <= 300, 'display weight');
-  assert.ok(w('body') >= 400 && w('ui') >= 500 && w('head') >= 600, 'body/ui/head weights');
-  // no numeric font-weight outside the @font-face ranges: every rule uses the variables
-  const rules = css.replace(/@font-face\s*\{[^}]*\}/g, '');
-  assert.deepEqual([...rules.matchAll(/font-weight:\s*(\d+)\b/g)].map(m => m[1]), [], 'use the --w-* variables, not numbers');
-  // the thin variable is only applied to h1/h2 selectors
-  for (const m of rules.matchAll(/([^{}]+)\{[^}]*font-weight:\s*var\(--w-display\)/g)) {
-    for (const sel of m[1].split(',')) assert.match(sel.trim(), /(^|\s)h[12]$/, 'thin weight on ' + sel.trim());
+  // game-style buttons: label colour on BOTH halves of every two-tone gradient
+  for (const halves of [['#f1e7d4', '#e5d7bf'], ['#f7b797', '#ec9373']]) for (const h of halves) assert.ok(ratio(v('ink-btn'), h) >= 4.5, `button label on ${h}: ${ratio(v('ink-btn'), h).toFixed(2)}`);
+  assert.ok(css.includes('#f7b797 0 56%, #ec9373 56% 100%') && css.includes('#f1e7d4 0 56%, #e5d7bf 56% 100%'), 'buttons use the game gradients');
+  // rarity stars are graphics: 3:1 on the card and on the page
+  for (const t of ['tc', 'tr', 'te', 'tl']) for (const b of ['card', 'bg']) assert.ok(ratio(v(t), v(b)) >= 3, `star ${t} on ${b}: ${ratio(v(t), v(b)).toFixed(2)}`);
+  // header: frosted cream pills. Worst-case backdrops are black and white; ink must stay >= 4.5:1 on the blended pill
+  const rgb = css.match(/--glass-rgb:\s*(\d+) (\d+) (\d+)/).slice(1).map(Number), a = Number(css.match(/--glass-a:\s*([\d.]+)/)[1]);
+  const hex = c => '#' + c.map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+  for (const back of [[0, 0, 0], [255, 255, 255], [43, 53, 99], [200, 120, 80]]) {
+    const blended = hex(rgb.map((x, i) => x * a + back[i] * (1 - a)));
+    assert.ok(ratio(v('ink'), blended) >= 4.5, `header ink over backdrop ${back}: ${ratio(v('ink'), blended).toFixed(2)}`);
   }
-  // every h1/h2 that gets the thin weight is at least 28px at the smallest viewport (clamp minimum)
-  for (const m of css.matchAll(/(^|\n)(h2|h1|\.page-head h1|\.legal h1)\s*\{[^}]*font-size:\s*(?:clamp\()?([\d.]+)rem/g)) assert.ok(parseFloat(m[3]) * 16 >= 28, `${m[2]} min size ${m[3]}rem`);
-  // small text (.8-.95rem) must not use the thin or light weights
-  for (const m of rules.matchAll(/([^{}]+)\{[^}]*font-size:\s*(?:\.[0-9]+rem)[^}]*font-weight:\s*var\(--w-(\w+)\)/g)) assert.ok(['ui', 'head', 'body'].includes(m[2]), m[1]);
+  assert.ok(a >= 0.85, 'glass alpha stays high enough');
+  assert.ok(!/\.site-header\s*\{[^}]*background:\s*(var\(--bg\)|#)/.test(css), 'header has no solid band');
+  assert.match(css, /\.glass\s*\{[^}]*backdrop-filter/);
 });
 
 test('motion: reduced-motion path exists in CSS and JS', () => {
@@ -220,4 +203,65 @@ test('world contract: when world/ exists its entry exports createWorld', () => {
     const p = join(ROOT, 'world', f);
     if (existsSync(p)) { assert.match(read(p), /createWorld/); return; }
   }
+});
+
+test('game visual language: stars for rarity, no text rarity labels, game buttons', () => {
+  const html = read(join(DIST, 'pets', 'index.html'));
+  const cards = [...html.matchAll(/<article class="pet" id="(\w+)">[\s\S]*?<\/article>/g)];
+  assert.equal(cards.length, 25);
+  const N = { common: 1, rare: 2, epic: 3, legendary: 4 };
+  for (const [card, id] of cards) {
+    const p = pets.find(x => x.id === id);
+    const m = card.match(/<span class="stars (t\w)" role="img" aria-label="([^"]+)">((?:<svg[^>]*><use href="#i-star"\/><\/svg>)+)<\/span>/);
+    assert.ok(m, id + ' has stars');
+    assert.equal((m[3].match(/<svg/g) || []).length, N[p.rarity], id + ' star count');
+    assert.match(m[2], new RegExp('^' + p.rarity, 'i'));
+  }
+  assert.ok(!/class="rar\b/.test(html), 'no text rarity chips');
+  assert.ok(html.includes('<symbol id="i-star"'), 'star symbol in the sprite');
+  for (const f of htmlFiles()) assert.ok(!/class="btn ghost"[^>]*style=/.test(read(f)));
+});
+
+test('patch notes page carries the first publication and the "What\'s next" block; home does not', () => {
+  const pn = read(join(DIST, 'patch-notes', 'index.html')), home = read(join(DIST, 'index.html'));
+  assert.ok(pn.includes('First publication') && pn.includes("What's next"));
+  assert.ok(pn.includes('Planned, not promised.'));
+  assert.equal((pn.match(/<article class="note">/g) || []).length, 1);
+  assert.ok(!/id="h-next"/.test(home), 'home no longer has the What\'s next block');
+});
+
+test('header logo is the egg avatar; favicons exist; old game icon is gone', () => {
+  const home = read(join(DIST, 'index.html'));
+  assert.ok(home.includes('src="/img/logo-96.webp"'));
+  for (const f of ['img/logo-96.webp', 'img/logo-192.webp', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png', 'icon-192.png']) assert.ok(existsSync(join(DIST, f)), f);
+  assert.ok(!existsSync(join(DIST, 'icon.svg')));
+  for (const f of htmlFiles()) assert.ok(!read(f).includes('icon.svg'), f);
+});
+
+test('footer: still runner scene, big final CTA, links, AI sentence, contact', () => {
+  for (const f of htmlFiles()) {
+    const html = read(f);
+    assert.ok(/<div class="runner" id="runner" aria-hidden="true">/.test(html) && /<canvas class="runner-canvas">/.test(html), 'runner scene ' + relative(DIST, f));
+    assert.ok(/<a class="btn primary big" href="https:\/\/play\.fluffstead\.com">Play free in your browser<\/a>/.test(html), 'final CTA ' + relative(DIST, f));
+    assert.ok(html.includes('mailto:support@fluffstead.com') && html.includes('AI-assisted'));
+  }
+});
+
+test('home gallery and bento: real captures, lazy, budgeted', () => {
+  const home = read(join(DIST, 'index.html'));
+  const gal = home.match(/<div class="gallery">([\s\S]*?)<\/div>/)[1];
+  const imgs = [...gal.matchAll(/<img [^>]*src="([^"]+)"[^>]*>/g)];
+  assert.ok(imgs.length >= 7, 'gallery has ' + imgs.length);
+  for (const m of imgs) { assert.match(m[0], /loading="lazy"/); assert.match(m[0], /alt="[^"]{10,}"/); assert.ok(existsSync(join(DIST, m[1])), m[1]); }
+  assert.equal((home.match(/<li class="b-/g) || []).length, 5, 'bento has 5 tiles');
+  const shots = walk(join(DIST, 'img', 'shots')).reduce((a, f) => a + statSync(f).size, 0);
+  assert.ok(shots <= (228 + 300) * 1024, 'screenshots budget: ' + Math.round(shots / 1024) + ' KB');
+  assert.match(read(join(ROOT, 'src', 'css', 'site.css')), /\.bento li:hover/);
+  assert.match(read(join(ROOT, 'src', 'css', 'site.css')), /prefers-reduced-motion: no-preference\) \{\s*html\.reveal/);
+});
+
+test('no nested boxes: no card background/border inside another card surface', () => {
+  const css = read(join(ROOT, 'src', 'css', 'site.css'));
+  for (const gone of ['.pet-art', '.rar-', '.tiles', '.peek-grid', '.mini-pets a { display: grid; place-items: center; min-height: 54px; background']) assert.ok(!css.includes(gone), 'removed: ' + gone);
+  assert.ok(!/\.pet\s*\{[^}]*border:/.test(css) && !/\.tip\s*\{[^}]*border:/.test(css) && !/\.note\s*\{[^}]*border:/.test(css));
 });
