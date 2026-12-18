@@ -182,6 +182,12 @@ test('privacy and terms keep the original text, fixed links, support contact', (
   assert.ok(!pr.includes('href="terms.html"') && !te.includes('href="privacy.html"'));
 });
 
+test('privacy: no ads on the website, ownership tag explained, future game ads announced, no ad script', () => {
+  const pr = read(join(DIST, 'privacy', 'index.html'));
+  for (const s of ['This website (www.fluffstead.com)', 'There is no advertising on this website', 'ads.txt', 'Ads in the game (later)', 'This page will be updated before that happens', 'Today the game shows no real ads']) assert.ok(pr.includes(s), s);
+  assert.ok(!/adsbygoogle|googlesyndication|pagead2/i.test(pr));
+});
+
 test('vercel.json: security headers, output dir, CSP carries the import-map hash and no frame-ancestors', () => {
   const cfg = JSON.parse(read(join(ROOT, 'vercel.json')));
   assert.equal(cfg.outputDirectory, 'dist');

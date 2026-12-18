@@ -2,7 +2,7 @@
  "items": [
   {
    "q": "Is Fluffstead free?",
-   "a": "Yes. There are no purchases and no real ads yet."
+   "a": "Yes. There are no purchases and no real ads."
   },
   {
    "q": "Where is my save, and can I move it?",
@@ -22,7 +22,7 @@
   },
   {
    "q": "Are there ads or paid extras?",
-   "a": "Not now. Later: optional rewarded ads and cosmetic skins, never needed to progress."
+   "a": "Not now. Later, in the game only: optional rewarded ads and cosmetic skins, never on this website."
   },
   {
    "q": "Is there an Android or iPhone app?",
@@ -34,7 +34,7 @@
   },
   {
    "q": "Does this website track me?",
-   "a": "No. No cookies, no analytics, nothing loaded from other companies."
+   "a": "No. No ads, no cookies, no analytics, nothing loaded from other companies."
   },
   {
    "q": "How do I report a bug or ask something?",
