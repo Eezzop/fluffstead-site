@@ -50,9 +50,16 @@ republish `.preview-manifest.json` (mode replace) to the same artifact. Limits: 
 * `p` is 0 at the top of the page and 1 when the last beat's top reaches the top of the viewport. All 8 beats have the same height, so beat `i` is centred at `p = i / 7`. `setSection(i)` fires when beat `i` crosses the middle of the viewport.
 * Optional: `world.onMusicChange(cb)` (the Music button then follows the world's own state) and `world.musicOn`; `createFooterRunner(canvas, {quality, reducedMotion})` exported next to `createWorld` returns `{ready, setActive(bool) | pause()/resume(), dispose()}`. Both are used when present, the site falls back gracefully when absent. The runner is created lazily when the footer comes near the viewport (home page only) and `setActive(false)` is called while it is off screen.
 * On screens narrower than 860 px the poster `N-portrait.webp` is used when it exists.
+* Optional `world.setSafeArea({top, bottom, left, right})`: CSS px covered on each edge by the header and by the current beat's text panel (measured from its resting box, sent on section change, resize and font load). On narrow screens panels sit at the top (beats 0-5) or bottom (6-7), see `data-pos` in `home.html`.
 * `pointer(x, y)` is in -1..1 over the viewport. `setMusic` is only ever called from the "Music" button (off by default, the button appears after `ready`).
 * If `ready` rejects or takes more than 20 s, or the benchmark is slow, the site removes the stage and shows the posters.
 * Test seam: `window.__FLUFFSTEAD_TEST_WORLD__ = {createWorld}` injects a fake world; `= false` forces poster mode.
+
+## Patch notes model (`data/patch-notes.json`)
+`entries[]` (newest first): `{date, title, devNote (<= 3 sentences), groups: [{type: new|improved|fixed|coming, items[]}], details?: [], version?}` plus the page-level `next` block ("Planned, not promised."). Categories with no items are never rendered. 5-8 bullets per entry, one short line each (<= 40 characters). The build test enforces it.
+
+## Copy diet (enforced by `tests/build.test.mjs`)
+Card lines <= 12 words, section intros <= 18 words, FAQ answers <= 2 short sentences, pet cards one short line, devNote <= 3 sentences. privacy/terms are exempt.
 
 ## Honesty and style rules baked into the tests
 No invented numbers, reviews or player counts; no "coming soon"; no "kids"; no emoji, em dashes or en dashes in visible text; no cookies, analytics or third-party requests (the test fails on any external host or on any e-mail other than support@fluffstead.com).

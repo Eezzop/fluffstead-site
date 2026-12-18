@@ -2,31 +2,31 @@
  "items": [
   {
    "q": "Is Fluffstead free?",
-   "a": "Yes. It is free to play in your browser, and there are no real-money purchases today. Optional rewarded ads are planned, and they will never be needed to finish anything. They are not live on the web version yet."
+   "a": "Yes. There are no purchases and no real ads yet."
   },
   {
    "q": "Where is my save, and can I move it?",
-   "a": "On your device. Clearing your browser data for the game also clears the save, so use the export button in the mailbox settings if you want a copy. If you want it on more than one device, turn on the optional cloud save."
+   "a": "On your device, in your browser storage. The mailbox settings have an export button for a backup."
   },
   {
    "q": "What is the cloud save?",
-   "a": "On your device. You can play without an account, and your ranch stays in your browser storage. Clearing your browser data for the game also clears the save, so use the export button in the mailbox settings if you want a copy. To use more than one device, turn on the optional cloud save."
+   "a": "An optional \"Save my ranch\" with Google sign-in, to keep your ranch between devices. You can delete it from inside the game."
   },
   {
    "q": "Does it work offline?",
-   "a": "Yes. Once loaded, the game works offline and can be installed from your browser to your home screen. While you are away your friends keep making things, for up to about four hours at a time."
+   "a": "Yes, once loaded, and you can install it from your browser. Friends keep making things for up to about four hours."
   },
   {
    "q": "Which devices does it run on?",
-   "a": "Current phone, tablet and desktop browsers. The ranch is a 3D world, and if your device cannot show 3D, the game switches to a 2D ranch automatically."
+   "a": "Current phone, tablet and desktop browsers. Without 3D support it switches to a 2D ranch."
   },
   {
    "q": "Are there ads or paid extras?",
-   "a": "Not at the moment. The plan is rewarded ads only, always optional and never blocking progress, and cosmetic skins later. Nothing gives a paying player an edge."
+   "a": "Not now. Later: optional rewarded ads and cosmetic skins, never needed to progress."
   },
   {
    "q": "Is there an Android or iPhone app?",
-   "a": "Not yet. An Android app is planned, not promised. For now, open the game in your browser and install it from there if you like."
+   "a": "Not yet. An Android app is planned, not promised."
   },
   {
    "q": "Was the art made with AI?",
@@ -34,11 +34,11 @@
   },
   {
    "q": "Does this website track me?",
-   "a": "No. This site sets no cookies, runs no analytics and loads nothing from other companies. The privacy page has the details."
+   "a": "No. No cookies, no analytics, nothing loaded from other companies."
   },
   {
    "q": "How do I report a bug or ask something?",
-   "a": "Write to support@fluffstead.com. Tell us your device and browser if something looks wrong."
+   "a": "Write to support@fluffstead.com with your device and browser."
   }
  ]
 }

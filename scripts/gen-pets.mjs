@@ -18,20 +18,8 @@ const USE = { fluff: 'the atelier', egg: 'the kitchen and the atelier', milk: 't
 const A = r => (r === 'epic' ? 'an' : 'a');
 const out = PETS.map(([id, kind, name, rarity], i) => {
   const { p, fav } = prod[id];
-  const dish = DISH[fav][i % DISH[fav].length].toLowerCase();
-  const s1 = [
-    `${name} is ${A(rarity)} ${rarity} ${kind} that makes ${PNAME[p]} once you have bonded.`,
-    `Hatch ${name}, ${A(rarity)} ${rarity} ${kind}, and it starts making ${PNAME[p]} as your bond grows.`,
-    `${name}, ${A(rarity)} ${rarity} ${kind}, makes ${PNAME[p]} for ${USE[p]}.`,
-    `${A(rarity)[0].toUpperCase() + A(rarity).slice(1)} ${rarity} ${kind}, ${name} keeps making ${PNAME[p]} while you are away.`,
-  ][i % 4];
-  const s2 = [
-    `Its favourite taste is ${fav}, so a dish like ${dish} earns double bond points.`,
-    `It loves ${fav} dishes: serve ${dish} and the bond grows twice as fast.`,
-    `Cook ${dish} for it: ${fav} is its favourite taste, which doubles the bond points.`,
-    `A ${fav} favourite, it answers dishes like ${dish} with a burst of hearts.`,
-  ][(i * 3 + 1) % 4];
-  return { id, name, kind, rarity, product: p, favourite: fav, text: `${s1} ${s2}` };
+  const text = `${kind[0].toUpperCase() + kind.slice(1)} that makes ${PNAME[p]}. Loves ${fav} food.`;
+  return { id, name, kind, rarity, product: p, favourite: fav, text };
 });
 writeFileSync('data/pets.json', JSON.stringify({ species: out }, null, 1) + '\n');
 console.log(out.length, 'species'); console.log(out.slice(0, 4).map(o => o.text).join('\n'));

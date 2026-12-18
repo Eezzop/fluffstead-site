@@ -3,24 +3,36 @@
     {
       "date": "2026-12-18",
       "title": "First publication",
-      "tags": ["launch"],
-      "items": [
-        "Fluffstead is a free, cosy idle ranch game that plays in your browser, on phone and desktop. The ranch is a low-poly 3D world, with an automatic 2D fallback if your device cannot show 3D.",
-        "25 pet species, from common to legendary. Each one hatches as a baby and grows through four stages: baby, young, adult and elder.",
-        "Animal bond from level 1 to 5: pet, brush, play and serve meals. Bonded friends make fluff, eggs, milk, feathers or nectar, and from level 3 they can work as helpers.",
-        "A kitchen with a small garden and 12 dishes, and an atelier where you craft 16 outfits: hats, scarves, capes and glasses. Dye your friends in colours you like.",
-        "A daily market with six fresh cards, and letters in the mailbox with small requests that never expire.",
-        "Walk the whole ranch as the farmer: two terraces, stone stairs, fences, lanterns, dusk and night looks, and a locked gate at the back.",
-        "Gentle generative music with an on/off toggle that starts with your first tap or key press.",
-        "Offline play, and you can install the game from your browser. Your friends keep making things while you are away, for up to about four hours at a time.",
-        "Your ranch is saved on your device, with no account needed. An optional cloud save with Google sign-in keeps it between devices, and you can delete your account and cloud data from inside the game.",
-        "No real-money purchases and no real ads yet. Privacy and terms pages are written in plain language."
+      "devNote": "Fluffstead is a small cosy game about hatching tiny friends and growing a ranch at your own pace. We built it for people who want to relax and collect cute things. This is the first public version, and we will keep adding to it.",
+      "groups": [
+        {
+          "type": "new",
+          "items": [
+            "25 pet species, baby to elder",
+            "Bonded friends make things for you",
+            "Kitchen with 12 dishes and a garden",
+            "Atelier with 16 outfits and dyes",
+            "Daily market and mailbox letters",
+            "Walkable 3D ranch, 2D fallback",
+            "Music, offline play, installable",
+            "Optional cloud save with Google"
+          ]
+        }
+      ],
+      "details": [
+        "Bond goes from level 1 to 5: pet, brush, play and serve meals. From level 3 a friend can work as a helper.",
+        "While you are away, friends keep making things for up to about four hours at a time.",
+        "Your save lives on your device. You can delete your cloud save and account from inside the game."
       ]
     }
   ],
   "next": {
     "title": "What's next",
     "note": "Planned, not promised.",
-    "items": ["An Android app", "More outfits and more species", "Community events"]
+    "items": [
+      "An Android app",
+      "More outfits and more species",
+      "Community events"
+    ]
   }
 }

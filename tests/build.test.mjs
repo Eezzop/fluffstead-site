@@ -6,7 +6,7 @@ import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { safeArea } from '../src/js/story.js';
-import { build, weights, PAGES, site, nav, pets, patchNotes, patchNext, faq, importMapHash } from '../build.mjs';
+import { renderEntry, build, weights, PAGES, site, nav, pets, patchNotes, patchNext, faq, importMapHash } from '../build.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -28,19 +28,36 @@ test('every page is built and the sitemap lists all indexable pages', () => {
   assert.match(read(join(DIST, 'robots.txt')), /Sitemap: https:\/\/www\.fluffstead\.com\/sitemap\.xml/);
 });
 
-test('data schemas: patch notes', () => {
+test('data schemas: patch notes (devNote + groups, no empty categories)', () => {
   assert.equal(patchNotes.length, 1, 'one launch entry: "first publication"');
   assert.equal(patchNotes[0].title, 'First publication');
-  assert.ok(patchNotes[0].items.length >= 8);
   assert.ok(patchNext && patchNext.note === 'Planned, not promised.' && patchNext.items.length >= 3, 'what is next block');
   let prev = '9999';
   for (const e of patchNotes) {
     assert.match(e.date, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(e.date <= prev, 'newest first'); prev = e.date;
-    assert.equal(typeof e.title, 'string'); assert.ok(e.title.length > 3);
-    assert.ok(Array.isArray(e.tags) && e.tags.every(t => typeof t === 'string'));
-    assert.ok(Array.isArray(e.items) && e.items.length >= 1 && e.items.every(i => typeof i === 'string' && i.length > 5));
+    assert.ok(typeof e.title === 'string' && e.title.length > 3);
+    assert.ok(typeof e.devNote === 'string' && e.devNote.split(/(?<=[.!?])\s+/).length <= 3, 'devNote is at most 3 sentences');
+    assert.ok(Array.isArray(e.groups) && e.groups.length >= 1);
+    let n = 0;
+    for (const g of e.groups) {
+      assert.ok(['new', 'improved', 'fixed', 'coming'].includes(g.type), 'group type ' + g.type);
+      assert.ok(Array.isArray(g.items) && g.items.length >= 1, 'no empty group in the data: ' + g.type);
+      for (const i of g.items) { assert.ok(typeof i === 'string' && i.split(/\s+/).length <= 14 && i.length <= 40, 'one short line: ' + i); n++; }
+    }
+    assert.ok(n >= 5 && n <= 8, 'entry has 5-8 bullets, has ' + n);
+    if (e.details) assert.ok(Array.isArray(e.details) && e.details.every(d => typeof d === 'string'));
   }
+});
+
+test('patch note rendering: empty categories never appear, details closed by default', () => {
+  const html = renderEntry({ date: '2027-01-01', title: 'Test', devNote: 'Hello.', groups: [{ type: 'new', items: ['One thing'] }, { type: 'fixed', items: [] }, { type: 'improved' }], details: ['x'] });
+  assert.ok(html.includes('>New</h3>') || /<\/svg>New<\/h3>/.test(html));
+  assert.ok(!/Fixed|Improved|Coming/.test(html), 'empty groups are not rendered');
+  assert.ok(/<details class="fold"><summary>Details<\/summary>/.test(html) && !/<details[^>]*open/.test(html));
+  assert.ok(!/A word from the devs/.test(renderEntry({ date: '2027-01-01', title: 'T', groups: [] })), 'no devNote, no intro');
+  const page = read(join(DIST, 'patch-notes', 'index.html'));
+  assert.ok(page.includes('A word from the devs') && !/Fixed<\/h3>|Improved<\/h3>|Coming<\/h3>/.test(page));
 });
 
 test('data schemas: pets', () => {
@@ -52,17 +69,16 @@ test('data schemas: pets', () => {
   for (const p of pets) {
     assert.ok(PROD[p.product], p.id + ' product');
     assert.ok(['sweet', 'savory', 'green', 'creamy'].includes(p.favourite), p.id + ' favourite');
-    assert.ok(p.text.includes(p.name), p.id + ' text names the pet');
     assert.ok(p.text.includes(PROD[p.product]), p.id + ' text mentions its product');
     assert.ok(p.text.toLowerCase().includes(p.favourite), p.id + ' text mentions its favourite taste');
-    assert.equal(p.text.split(/(?<=\.)\s/).length, 2, p.id + ' has two sentences');
+    assert.ok(p.text.split(/\s+/).length <= 12, p.id + ' card line is at most 12 words');
     for (const f of [`img/pets/${p.id}.webp`, ...[0, 1, 2, 3].map(i => `img/stages/${p.id}-${i}.webp`)]) assert.ok(existsSync(join(ROOT, 'public', f)), f);
   }
 });
 
 test('data schemas: faq, nav, site', () => {
   assert.ok(faq.length >= 8 && faq.length <= 10, 'faq has 8-10 items, has ' + faq.length);
-  for (const f of faq) { assert.ok(f.q.endsWith('?')); assert.ok(f.a.length > 20); }
+  for (const f of faq) { assert.ok(f.q.endsWith('?')); assert.ok(f.a.length > 20); assert.ok(f.a.split(/(?<=[.!?])\s+/).length <= 2 && f.a.split(/\s+/).length <= 25, 'FAQ answer is at most 2 short sentences: ' + f.q); }
   const ids = nav.primary.map(i => i.id);
   assert.equal(new Set(ids).size, ids.length);
   const community = nav.primary.find(i => i.id === 'community');
@@ -280,4 +296,35 @@ test('mobile layout: every beat declares a panel position, compact panels, free 
   assert.deepEqual(safeArea({ t: 200, l: 80, w: 540, h: 300 }, 1440, 900, 64), { top: 64, bottom: 0, left: 620, right: 0 });
   assert.deepEqual(safeArea({ t: 200, l: 820, w: 540, h: 300 }, 1440, 900, 64), { top: 64, bottom: 0, left: 0, right: 620 });
   assert.deepEqual(safeArea(null, 375, 812, 64), { top: 64, bottom: 0, left: 0, right: 0 });
+});
+
+// ---- copy diet: less text everywhere (owner request). Limits are asserted on the built HTML. privacy/terms are exempt.
+const words = t => t.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ').split(/\s+/).filter(Boolean).length;
+const sentences = t => t.replace(/<[^>]+>/g, ' ').trim().split(/(?<=[.!?])\s+/).filter(Boolean).length;
+test('copy diet: card lines <= 12 words, section intros <= 18 words, FAQ <= 2 sentences, patch bullets short', () => {
+  const page = n => read(join(DIST, n, 'index.html'));
+  const home = read(join(DIST, 'index.html'));
+  const over = [];
+  const lim = (label, text, max) => { if (words(text) > max) over.push(`${label} (${words(text)} > ${max}): ${text.replace(/<[^>]+>/g, '').trim().slice(0, 70)}`); };
+  // home: beat panels = title + one sentence; bento tiles = title + one line
+  for (const m of home.matchAll(/<div class="panel[^"]*">([\s\S]*?)<\/div>/g)) {
+    const ps = [...m[1].matchAll(/<p(?: class="(sub|cta-row)")?>([\s\S]*?)<\/p>/g)].filter(x => !x[1] || x[1] === 'sub');
+    for (const p of ps) { lim('home panel line', p[2], 18); assert.ok(sentences(p[2]) <= 1 || p[1] === 'sub', 'one sentence per panel line'); }
+  }
+  for (const m of home.matchAll(/<li class="b-[^>]*>[\s\S]*?<p>([\s\S]*?)<\/p>/g)) lim('bento line', m[1], 12);
+  // how to play: each tip = title + one short line; small tips one line
+  const htp = page('how-to-play');
+  for (const m of htp.matchAll(/<li class="tip">[\s\S]*?<p>([\s\S]*?)<\/p>\s*<\/li>/g)) lim('tip line', m[1], 12);
+  for (const m of htp.matchAll(/<li><svg[^>]*>[\s\S]*?<\/svg><b>[^<]*<\/b><span>([\s\S]*?)<\/span>/g)) lim('good-to-know line', m[1], 12);
+  // pets: one short line per card
+  for (const m of page('pets').matchAll(/<article class="pet"[\s\S]*?<\/h3>\s*<p>([\s\S]*?)<\/p>/g)) lim('pet line', m[1], 12);
+  // intros of every page (lede / page-head paragraphs)
+  for (const n of ['pets', 'how-to-play', 'faq', 'patch-notes']) for (const m of page(n).matchAll(/<p class="(?:lede|note-small)">([\s\S]*?)<\/p>/g)) lim(n + ' intro', m[1], 18);
+  // FAQ answers
+  for (const m of page('faq').matchAll(/<details class="qa"[^>]*><summary>[\s\S]*?<\/summary><p>([\s\S]*?)<\/p>/g)) { lim('faq answer', m[1], 25); assert.ok(sentences(m[1]) <= 2, 'faq answer has at most 2 sentences'); }
+  // patch notes: devNote 3 sentences max, bullets one line
+  const pn = page('patch-notes');
+  for (const m of pn.matchAll(/<p class="dev">([\s\S]*?)<\/p>/g)) assert.ok(sentences(m[1]) <= 3, 'devNote at most 3 sentences');
+  for (const m of pn.matchAll(/<section class="grp">[\s\S]*?<\/section>/g)) for (const li of m[0].matchAll(/<li>([\s\S]*?)<\/li>/g)) lim('patch bullet', li[1], 14);
+  assert.deepEqual(over, [], 'copy too long:\n' + over.join('\n'));
 });

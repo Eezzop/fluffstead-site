@@ -219,20 +219,29 @@ body.inner main { padding-top: var(--header-h); }
 .stages .sil { opacity: .55; }
 .tip-grid { list-style: none; padding: 0; margin: 28px 0 0; display: grid; gap: 28px 20px; grid-template-columns: 1fr; }
 .tip img { display: block; width: 100%; clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
-.tip h2 { font-size: 1.3rem; margin: 14px 0 6px; font-weight: var(--w-head); }
+.tip h2 { font-size: 1.25rem; margin: 12px 0 4px; font-weight: var(--w-head); display: flex; align-items: center; gap: 8px; }
+.tip h2 .i { color: var(--sage-d); }
 .tip p { margin: 0; }
 @media (min-width: 700px) { .tip-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (min-width: 1000px) { .tip-grid { grid-template-columns: repeat(3, 1fr); } }
 .more-tips { margin-top: 56px; max-width: 760px; }
-.plain { padding-left: 1.2em; }
-.plain li { margin: .6em 0; }
+.mini-tips { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 14px 28px; grid-template-columns: 1fr; }
+.mini-tips li { display: grid; grid-template-columns: 24px 1fr; column-gap: 10px; align-items: baseline; }
+.mini-tips .i { color: var(--sage-d); align-self: center; }
+.mini-tips b { font-weight: var(--w-head); }
+.mini-tips span { grid-column: 2; color: var(--dim); font-size: .98rem; }
+@media (min-width: 700px) { .mini-tips { grid-template-columns: repeat(2, 1fr); } }
 .notes { margin-top: 28px; }
 .note { padding: 0 0 8px; }
 .note header { color: var(--dim); font-weight: var(--w-ui); font-size: .95rem; }
 .note h2 { font-size: 1.9rem; margin: .2em 0 .5em; }
-.note ul { padding-left: 1.2em; margin: 0 0 1em; }
-.note li { margin: .55em 0; }
-.tags { margin: 0; color: var(--dim); font-size: .95rem; font-weight: var(--w-ui); }
+.dev-label { margin: 0 0 .2em; color: var(--sage-d); font-weight: var(--w-ui); font-size: .95rem; }
+.dev { font-size: 1.1rem; max-width: 56ch; }
+.grp h3 { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; margin: 1.2em 0 .3em; color: var(--sage-d); }
+.note ul { padding-left: 1.2em; margin: 0 0 .6em; }
+.note li { margin: .35em 0; }
+.fold { margin-top: 1em; }
+.fold summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--sage-d); font-weight: var(--w-ui); }
 .next { margin-top: 56px; }
 .next-list { padding-left: 1.2em; }
 .next-list li { margin: .3em 0; }

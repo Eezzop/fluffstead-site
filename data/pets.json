@@ -7,7 +7,7 @@
    "rarity": "common",
    "product": "fluff",
    "favourite": "creamy",
-   "text": "Biscuit is a common cat that makes fluff once you have bonded. It loves creamy dishes: serve milk pudding and the bond grows twice as fast."
+   "text": "Cat that makes fluff. Loves creamy food."
   },
   {
    "id": "waffles",
@@ -16,7 +16,7 @@
    "rarity": "common",
    "product": "fluff",
    "favourite": "savory",
-   "text": "Hatch Waffles, a common dog, and it starts making fluff as your bond grows. Its favourite taste is savory, so a dish like omelette earns double bond points."
+   "text": "Dog that makes fluff. Loves savory food."
   },
   {
    "id": "clover",
@@ -25,7 +25,7 @@
    "rarity": "common",
    "product": "fluff",
    "favourite": "green",
-   "text": "Clover, a common rabbit, makes fluff for the atelier. A green favourite, it answers dishes like green bowl with a burst of hearts."
+   "text": "Rabbit that makes fluff. Loves green food."
   },
   {
    "id": "nibbles",
@@ -34,7 +34,7 @@
    "rarity": "common",
    "product": "fluff",
    "favourite": "sweet",
-   "text": "A common hamster, Nibbles keeps making fluff while you are away. Cook celebration cake for it: sweet is its favourite taste, which doubles the bond points."
+   "text": "Hamster that makes fluff. Loves sweet food."
   },
   {
    "id": "pip",
@@ -43,7 +43,7 @@
    "rarity": "common",
    "product": "egg",
    "favourite": "savory",
-   "text": "Pip is a common chick that makes eggs once you have bonded. It loves savory dishes: serve omelette and the bond grows twice as fast."
+   "text": "Chick that makes eggs. Loves savory food."
   },
   {
    "id": "lily",
@@ -52,7 +52,7 @@
    "rarity": "common",
    "product": "egg",
    "favourite": "green",
-   "text": "Hatch Lily, a common frog, and it starts making eggs as your bond grows. Its favourite taste is green, so a dish like forest pie earns double bond points."
+   "text": "Frog that makes eggs. Loves green food."
   },
   {
    "id": "mochi",
@@ -61,7 +61,7 @@
    "rarity": "common",
    "product": "egg",
    "favourite": "sweet",
-   "text": "Mochi, a common turtle, makes eggs for the kitchen and the atelier. A sweet favourite, it answers dishes like honey toast with a burst of hearts."
+   "text": "Turtle that makes eggs. Loves sweet food."
   },
   {
    "id": "cloudy",
@@ -70,7 +70,7 @@
    "rarity": "common",
    "product": "milk",
    "favourite": "green",
-   "text": "A common sheep, Cloudy keeps making milk while you are away. Cook forest pie for it: green is its favourite taste, which doubles the bond points."
+   "text": "Sheep that makes milk. Loves green food."
   },
   {
    "id": "quack",
@@ -79,7 +79,7 @@
    "rarity": "common",
    "product": "egg",
    "favourite": "creamy",
-   "text": "Quack is a common duck that makes eggs once you have bonded. It loves creamy dishes: serve starlight stew and the bond grows twice as fast."
+   "text": "Duck that makes eggs. Loves creamy food."
   },
   {
    "id": "truffle",
@@ -88,7 +88,7 @@
    "rarity": "common",
    "product": "milk",
    "favourite": "savory",
-   "text": "Hatch Truffle, a common pig, and it starts making milk as your bond grows. Its favourite taste is savory, so a dish like carrot stew earns double bond points."
+   "text": "Pig that makes milk. Loves savory food."
   },
   {
    "id": "ember",
@@ -97,7 +97,7 @@
    "rarity": "rare",
    "product": "fluff",
    "favourite": "savory",
-   "text": "Ember, a rare fox, makes fluff for the atelier. A savory favourite, it answers dishes like omelette with a burst of hearts."
+   "text": "Fox that makes fluff. Loves savory food."
   },
   {
    "id": "hoot",
@@ -106,7 +106,7 @@
    "rarity": "rare",
    "product": "feather",
    "favourite": "savory",
-   "text": "A rare owl, Hoot keeps making feathers while you are away. Cook harvest feast for it: savory is its favourite taste, which doubles the bond points."
+   "text": "Owl that makes feathers. Loves savory food."
   },
   {
    "id": "frost",
@@ -115,7 +115,7 @@
    "rarity": "rare",
    "product": "feather",
    "favourite": "creamy",
-   "text": "Frost is a rare penguin that makes feathers once you have bonded. It loves creamy dishes: serve milk pudding and the bond grows twice as fast."
+   "text": "Penguin that makes feathers. Loves creamy food."
   },
   {
    "id": "splash",
@@ -124,7 +124,7 @@
    "rarity": "rare",
    "product": "egg",
    "favourite": "sweet",
-   "text": "Hatch Splash, a rare otter, and it starts making eggs as your bond grows. Its favourite taste is sweet, so a dish like berry tart earns double bond points."
+   "text": "Otter that makes eggs. Loves sweet food."
   },
   {
    "id": "prickle",
@@ -133,7 +133,7 @@
    "rarity": "rare",
    "product": "fluff",
    "favourite": "green",
-   "text": "Prickle, a rare hedgehog, makes fluff for the atelier. A green favourite, it answers dishes like green bowl with a burst of hearts."
+   "text": "Hedgehog that makes fluff. Loves green food."
   },
   {
    "id": "snooze",
@@ -142,7 +142,7 @@
    "rarity": "rare",
    "product": "fluff",
    "favourite": "sweet",
-   "text": "A rare koala, Snooze keeps making fluff while you are away. Cook celebration cake for it: sweet is its favourite taste, which doubles the bond points."
+   "text": "Koala that makes fluff. Loves sweet food."
   },
   {
    "id": "bandit",
@@ -151,7 +151,7 @@
    "rarity": "rare",
    "product": "fluff",
    "favourite": "sweet",
-   "text": "Bandit is a rare raccoon that makes fluff once you have bonded. It loves sweet dishes: serve berry mash and the bond grows twice as fast."
+   "text": "Raccoon that makes fluff. Loves sweet food."
   },
   {
    "id": "zephyr",
@@ -160,7 +160,7 @@
    "rarity": "epic",
    "product": "nectar",
    "favourite": "savory",
-   "text": "Hatch Zephyr, an epic dragon, and it starts making nectar as your bond grows. Its favourite taste is savory, so a dish like harvest feast earns double bond points."
+   "text": "Dragon that makes nectar. Loves savory food."
   },
   {
    "id": "aurora",
@@ -169,7 +169,7 @@
    "rarity": "epic",
    "product": "nectar",
    "favourite": "sweet",
-   "text": "Aurora, an epic butterfly, makes nectar for the kitchen and the atelier. A sweet favourite, it answers dishes like honey toast with a burst of hearts."
+   "text": "Butterfly that makes nectar. Loves sweet food."
   },
   {
    "id": "inkling",
@@ -178,7 +178,7 @@
    "rarity": "epic",
    "product": "nectar",
    "favourite": "green",
-   "text": "An epic octopus, Inkling keeps making nectar while you are away. Cook forest pie for it: green is its favourite taste, which doubles the bond points."
+   "text": "Octopus that makes nectar. Loves green food."
   },
   {
    "id": "plume",
@@ -187,7 +187,7 @@
    "rarity": "epic",
    "product": "feather",
    "favourite": "sweet",
-   "text": "Plume is an epic peacock that makes feathers once you have bonded. It loves sweet dishes: serve berry mash and the bond grows twice as fast."
+   "text": "Peacock that makes feathers. Loves sweet food."
   },
   {
    "id": "flora",
@@ -196,7 +196,7 @@
    "rarity": "epic",
    "product": "feather",
    "favourite": "green",
-   "text": "Hatch Flora, an epic flamingo, and it starts making feathers as your bond grows. Its favourite taste is green, so a dish like forest pie earns double bond points."
+   "text": "Flamingo that makes feathers. Loves green food."
   },
   {
    "id": "stardust",
@@ -205,7 +205,7 @@
    "rarity": "legendary",
    "product": "milk",
    "favourite": "sweet",
-   "text": "Stardust, a legendary unicorn, makes milk for the kitchen and the atelier. A sweet favourite, it answers dishes like honey toast with a burst of hearts."
+   "text": "Unicorn that makes milk. Loves sweet food."
   },
   {
    "id": "celeste",
@@ -214,7 +214,7 @@
    "rarity": "legendary",
    "product": "milk",
    "favourite": "creamy",
-   "text": "A legendary whale, Celeste keeps making milk while you are away. Cook starlight stew for it: creamy is its favourite taste, which doubles the bond points."
+   "text": "Whale that makes milk. Loves creamy food."
   },
   {
    "id": "solara",
@@ -223,7 +223,7 @@
    "rarity": "legendary",
    "product": "feather",
    "favourite": "creamy",
-   "text": "Solara is a legendary eagle that makes feathers once you have bonded. It loves creamy dishes: serve milk pudding and the bond grows twice as fast."
+   "text": "Eagle that makes feathers. Loves creamy food."
   }
  ]
 }

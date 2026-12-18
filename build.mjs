@@ -51,7 +51,6 @@ function petCard(p) {
   return `<article class="pet" id="${p.id}">
 <img class="pet-img" src="/img/pets/${p.id}.webp" alt="${esc(p.name)}, a ${esc(p.kind)}" width="160" height="160" loading="lazy" decoding="async">
 <h3>${esc(p.name)} ${starsHtml(p.rarity)}</h3>
-<p class="meta">${esc(p.kind)}</p>
 <p>${esc(p.text)}</p>
 <ol class="stages" aria-label="Growth stages of ${esc(p.name)}">${stages}</ol>
 </article>`;
@@ -83,13 +82,27 @@ function nextHtml() {
 </section>`;
 }
 
-function patchNotesHtml() {
-  return patchNotes.map(e => `<article class="note">
-<header><time datetime="${e.date}">${e.date}</time>${e.version ? `<span class="ver">${esc(e.version)}</span>` : ''}</header>
+const GROUP_LABEL = { new: 'New', improved: 'Improved', fixed: 'Fixed', coming: 'Coming' };
+const GROUP_ICON = { new: 'sparkle', improved: 'grow', fixed: 'check', coming: 'clock' };
+// One patch-note entry: a word from the devs, then only the groups that have items (empty categories are never shown),
+// then an optional closed "Details" fold for the technical bits.
+export function renderEntry(e) {
+  const groups = (e.groups || []).filter(g => g.items && g.items.length && GROUP_LABEL[g.type]).map(g =>
+    `<section class="grp"><h3><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${GROUP_ICON[g.type]}"/></svg>${GROUP_LABEL[g.type]}</h3>
+<ul>${g.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul></section>`).join('\n');
+  const details = e.details && e.details.length
+    ? `<details class="fold"><summary>Details</summary><ul>${e.details.map(i => `<li>${esc(i)}</li>`).join('')}</ul></details>` : '';
+  return `<article class="note">
+<header><time datetime="${e.date}">${e.date}</time>${e.version ? ` <span>${esc(e.version)}</span>` : ''}</header>
 <h2>${esc(e.title)}</h2>
-<ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
-<p class="tags">${e.tags.map(t => esc(t)).join(', ')}</p>
-</article>`).join('\n');
+${e.devNote ? `<p class="dev-label">A word from the devs</p>\n<p class="dev">${esc(e.devNote)}</p>` : ''}
+${groups}
+${details}
+</article>`;
+}
+
+function patchNotesHtml() {
+  return patchNotes.map(renderEntry).join('\n');
 }
 
 function faqHtml() {
@@ -193,7 +206,7 @@ function buildPage(pg, layout) {
     pg.ld ? jsonLd() : '',
   ].filter(Boolean).join('\n');
   return render(layout, {
-    title: pg.title, description: pg.desc, head, nav: navHtml(pg.nav), footer: footerHtml(), content: body,
+    sprite: read('src/templates/sprite.html'), title: pg.title, description: pg.desc, head, nav: navHtml(pg.nav), footer: footerHtml(), content: body,
     body_class: pg.home ? 'home' : 'inner', play_url: site.playUrl, body_attrs: pg.home && worldEntry() ? ` data-world="${worldEntry()}"` : '',
     main_script: pg.home ? '<script type="module" src="/js/main.js"></script>' : '<script type="module" src="/js/page.js"></script>',
   });
