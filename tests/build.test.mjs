@@ -109,6 +109,18 @@ test('no external hosts in HTML attributes, CSS or JS', () => {
   }
 });
 
+test('AdSense ownership without ad code: ads.txt is the single expected line, the account meta tag is on every page, no ad script', () => {
+  const ads = read(join(DIST, 'ads.txt'));
+  assert.equal(ads, 'google.com, pub-9917544700181286, DIRECT, f08c47fec0942fa0\n');
+  // the dev server (same MIME map as the Vercel default for .txt) must serve it as text/plain
+  assert.match(read(join(ROOT, 'scripts', 'serve.mjs')), /'\.txt': 'text\/plain/);
+  for (const f of htmlFiles()) {
+    const html = read(f);
+    assert.equal((html.match(/<meta name="google-adsense-account" content="ca-pub-9917544700181286">/g) || []).length, 1, 'adsense meta tag in ' + relative(DIST, f));
+    assert.ok(!/adsbygoogle|googlesyndication|pagead2|data-ad-client|data-ad-slot/i.test(html), 'no ad script or slot in ' + relative(DIST, f));
+  }
+});
+
 test('only support@fluffstead.com appears as an e-mail address', () => {
   const files = [...walk(DIST).filter(f => /\.(html|css|js|xml|txt)$/.test(f) && !/[\\/]vendor[\\/]/.test(f)), ...walk(join(ROOT, 'data'))];
   for (const f of files) for (const m of read(f).matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) assert.equal(m[0], 'support@fluffstead.com', f);
