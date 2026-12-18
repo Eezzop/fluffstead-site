@@ -3,6 +3,18 @@
   "outputDirectory": "dist",
   "cleanUrls": false,
   "trailingSlash": true,
+  "redirects": [
+    {
+      "source": "/privacy.html",
+      "destination": "/privacy/",
+      "statusCode": 301
+    },
+    {
+      "source": "/terms.html",
+      "destination": "/terms/",
+      "statusCode": 301
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluffstead world - demo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #f1e9dc; font: 13px/1.4 system-ui, sans-serif; color: #4b4039; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  .ui { position: fixed; left: 12px; right: 12px; bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: rgba(251,244,234,.88); padding: 10px 12px; border-radius: 10px; }
+  .ui input[type=range] { flex: 1 1 220px; min-height: 44px; accent-color: #8fb996; }
+  .ui button, .ui select { min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: #8fb996; color: #fff; font-weight: 700; }
+  .stats { position: fixed; top: 10px; left: 10px; background: rgba(251,244,234,.88); padding: 8px 10px; border-radius: 8px; font: 12px/1.45 ui-monospace, monospace; white-space: pre; }
+  #foot { position: fixed; top: auto; left: 0; right: 0; bottom: 84px; width: 100vw; height: 180px; display: none; border-top: 3px solid #fbf4ea; }
+  body.phone #c { left: 50%; top: 8px; width: 390px; height: 844px; max-height: calc(100vh - 100px); transform: translateX(-50%); right: auto; bottom: auto; }
+  .safe { position: fixed; pointer-events: none; background: rgba(251,244,234,.72); outline: 1px dashed #b8936a; display: none; }
+  .ui label.sa { display: flex; gap: 6px; align-items: center; } .ui label.sa input { width: 90px; min-height: 44px; }
+  .err { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 20px; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Fluffstead world preview"></canvas>
+<div class="stats" id="stats">loading...</div>
+<canvas id="foot" aria-label="Footer scene preview"></canvas>
+<div class="safe" id="saTop"></div><div class="safe" id="saBot"></div>
+<div class="err" id="err"></div>
+<div class="ui">
+  <label for="p">Progress</label>
+  <input id="p" type="range" min="0" max="1000" value="0" aria-label="Story progress">
+  <span id="sec">hero</span>
+  <button id="outfit" type="button">Outfit</button>
+  <button id="music" type="button" aria-pressed="false">Music off</button>
+  <button id="footer" type="button" aria-pressed="false">Footer</button>
+  <label class="sa">Panel top <input id="sat" type="range" min="0" max="60" value="0" aria-label="Safe area top, percent"></label>
+  <label class="sa">bottom <input id="sab" type="range" min="0" max="60" value="0" aria-label="Safe area bottom, percent"></label>
+  <button id="phone" type="button" aria-pressed="false">Phone 390x844</button>
+  <select id="q" aria-label="Quality"><option>low</option><option selected>medium</option><option>high</option></select>
+</div>
+<script type="module">
+import {createWorld, SECTIONS} from './world.js';
+import {createFooterRunner} from './footer.js';
+const Q = new URLSearchParams(location.search), c = document.getElementById('c'), sel = document.getElementById('q');
+if(Q.get('q')) sel.value = Q.get('q');
+const reduced = Q.has('rm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const w = createWorld(c, {quality: sel.value, reducedMotion: reduced});
+window.world = w;
+w.ready.then(r => { document.getElementById('stats').textContent = 'ready ' + JSON.stringify(r); }).catch(e => { const el = document.getElementById('err'); el.style.display = 'grid'; el.textContent = 'The 3D world could not start (' + e.message + '). The site shows the poster stills instead.'; });
+const range = document.getElementById('p'), sec = document.getElementById('sec');
+const setP = v => { w.setProgress(v); sec.textContent = SECTIONS[Math.round(v * 7)]; };
+range.addEventListener('input', () => setP(range.value / 1000));
+if(Q.has('s')){ range.value = Math.round(+Q.get('s') / 7 * 1000); setP(range.value / 1000); }
+addEventListener('resize', () => w.resize());
+addEventListener('pointermove', e => w.pointer(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1));
+document.getElementById('outfit').onclick = () => w.cycleOutfit();
+const mb = document.getElementById('music');
+w.onMusicChange(on => { mb.textContent = on ? 'Music on' : 'Music off'; mb.setAttribute('aria-pressed', String(on)); });   // state comes from the world
+mb.onclick = () => w.setMusic(!w.musicOn);
+// footer runner: the site shows it above the legal links and calls stop()/start() from an IntersectionObserver; here a button does it
+const fc = document.getElementById('foot'), fb = document.getElementById('footer'); let foot = null;
+fb.onclick = () => {
+  const show = fc.style.display !== 'block'; fc.style.display = show ? 'block' : 'none'; fb.setAttribute('aria-pressed', String(show));
+  if(show && !foot){ foot = createFooterRunner(fc, {quality: sel.value, reducedMotion: reduced}); foot.ready.catch(e => { fc.style.display = 'none'; console.warn(e.message); }); }
+  else if(foot){ foot.resize(); show ? foot.start() : foot.stop(); }
+};
+addEventListener('resize', () => foot && foot.resize());
+fc.addEventListener('pointermove', e => foot && foot.pointer(e.offsetX / fc.clientWidth * 2 - 1, 0));
+// safe area: the site calls world.setSafeArea({top, bottom, left, right}) in CSS px of the canvas (the part its text panel does not cover)
+const sat = document.getElementById('sat'), sab = document.getElementById('sab'), tBox = document.getElementById('saTop'), bBox = document.getElementById('saBot');
+function applySafe(){
+  const r = c.getBoundingClientRect(), top = Math.round(sat.value / 100 * r.height), bottom = Math.round(sab.value / 100 * r.height);
+  w.setSafeArea(top || bottom ? {top, bottom} : null);
+  for(const [el, h, y] of [[tBox, top, r.top], [bBox, bottom, r.bottom - bottom]]){ el.style.display = h ? 'block' : 'none'; Object.assign(el.style, {left: r.left + 'px', width: r.width + 'px', top: y + 'px', height: h + 'px'}); }
+}
+sat.oninput = sab.oninput = applySafe;
+document.getElementById('phone').onclick = e => { const on = document.body.classList.toggle('phone'); e.target.setAttribute('aria-pressed', String(on)); w.resize(); applySafe(); };
+addEventListener('resize', applySafe);
+sel.onchange = () => { Q.set('q', sel.value); Q.set('s', (range.value / 1000 * 7).toFixed(2)); location.search = Q.toString(); };
+setInterval(() => { const s = w.stats(); if(s) document.getElementById('stats').textContent =
+  `section ${s.section} (${SECTIONS[s.section]})  s=${s.s}\ndraw calls ${s.calls}  triangles ${s.triangles}\nframe cpu ${s.cpuMs} ms  fps ${s.fps}\nquality ${s.quality}  dpr ${s.pixelRatio}  shadow ${s.shadowMap}` + (foot && foot.stats() ? `\nfooter: ${foot.stats().calls} calls, ${foot.stats().triangles} tris, ${foot.stats().running ? 'running' : 'paused'}` : ''); }, 300);
+</script>
+</body>
+</html>

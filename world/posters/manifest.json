@@ -1,0 +1,198 @@
+{
+ "generated": "world/tools/posters.mjs",
+ "maxBytes": 120000,
+ "posters": [
+  {
+   "file": "0.webp",
+   "section": "hero",
+   "w": 1600,
+   "h": 900,
+   "safeArea": null,
+   "bytes": 34628,
+   "quality": 86,
+   "drawCalls": 53,
+   "triangles": 76296
+  },
+  {
+   "file": "1.webp",
+   "section": "hatch",
+   "w": 1600,
+   "h": 900,
+   "safeArea": null,
+   "bytes": 38912,
+   "quality": 86,
+   "drawCalls": 58,
+   "triangles": 77836
+  },
+  {
+   "file": "2.webp",
+   "section": "raise",
+   "w": 1600,
+   "h": 900,
+   "safeArea": null,
+   "bytes": 63676,
+   "quality": 86,
+   "drawCalls": 65,
+   "triangles": 74972
+  },
+  {
+   "file": "3.webp",
+   "section": "dress",
+   "w": 1600,
+   "h": 900,
+   "safeArea": null,
+   "bytes": 56858,
+   "quality": 86,
+   "drawCalls": 60,
+   "triangles": 77572
+  },
+  {
+   "file": "4.webp",
+   "section": "build",
+   "w": 1600,
+   "h": 900,
+   "safeArea": null,
+   "bytes": 93316,
+   "quality": 80,
+   "drawCalls": 85,
+   "triangles": 95664
+  },
+  {
+   "file": "5.webp",
+   "section": "unwind",
+   "w": 1600,
+   "h": 900,
+   "safeArea": null,
+   "bytes": 61316,
+   "quality": 86,
+   "drawCalls": 70,
+   "triangles": 86460
+  },
+  {
+   "file": "6.webp",
+   "section": "collect",
+   "w": 1600,
+   "h": 900,
+   "safeArea": null,
+   "bytes": 60120,
+   "quality": 86,
+   "drawCalls": 66,
+   "triangles": 95086
+  },
+  {
+   "file": "7.webp",
+   "section": "play",
+   "w": 1600,
+   "h": 900,
+   "safeArea": null,
+   "bytes": 94280,
+   "quality": 80,
+   "drawCalls": 102,
+   "triangles": 116294
+  },
+  {
+   "file": "0-portrait.webp",
+   "section": "hero",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 480
+   },
+   "bytes": 18388,
+   "quality": 86,
+   "drawCalls": 54,
+   "triangles": 76696
+  },
+  {
+   "file": "1-portrait.webp",
+   "section": "hatch",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 480
+   },
+   "bytes": 21012,
+   "quality": 86,
+   "drawCalls": 58,
+   "triangles": 77928
+  },
+  {
+   "file": "2-portrait.webp",
+   "section": "raise",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 480
+   },
+   "bytes": 38292,
+   "quality": 86,
+   "drawCalls": 60,
+   "triangles": 70252
+  },
+  {
+   "file": "3-portrait.webp",
+   "section": "dress",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 480
+   },
+   "bytes": 36218,
+   "quality": 86,
+   "drawCalls": 60,
+   "triangles": 77368
+  },
+  {
+   "file": "4-portrait.webp",
+   "section": "build",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 480
+   },
+   "bytes": 68386,
+   "quality": 86,
+   "drawCalls": 80,
+   "triangles": 90692
+  },
+  {
+   "file": "5-portrait.webp",
+   "section": "unwind",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 480
+   },
+   "bytes": 28824,
+   "quality": 86,
+   "drawCalls": 67,
+   "triangles": 84736
+  },
+  {
+   "file": "6-portrait.webp",
+   "section": "collect",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 480
+   },
+   "bytes": 45686,
+   "quality": 86,
+   "drawCalls": 64,
+   "triangles": 92346
+  },
+  {
+   "file": "7-portrait.webp",
+   "section": "play",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 480
+   },
+   "bytes": 60776,
+   "quality": 86,
+   "drawCalls": 95,
+   "triangles": 111034
+  }
+ ]
+}

@@ -185,6 +185,17 @@ test('vercel.json: security headers, output dir, CSP carries the import-map hash
   assert.equal('sha256-' + createHash('sha256').update(map).digest('base64'), importMapHash);
 });
 
+test('vercel.json: old /privacy.html and /terms.html (OAuth consent links) redirect 301 to the new legal pages', () => {
+  const cfg = JSON.parse(read(join(ROOT, 'vercel.json')));
+  for (const [from, to] of [['/privacy.html', '/privacy/'], ['/terms.html', '/terms/']]) {
+    const r = (cfg.redirects || []).find(x => x.source === from);
+    assert.ok(r, `redirect for ${from}`);
+    assert.equal(r.destination, to);
+    assert.equal(r.statusCode, 301);
+    assert.ok(existsSync(join(DIST, to.slice(1), 'index.html')), `${to} is built`);
+  }
+});
+
 // colour contrast (WCAG AA 4.5:1) for the palette pairs actually used by text
 const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => (c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
 const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fluffstead world - posters</title>
+<style>
+  body{margin:0;background:#fbf4ea;font:600 15px/1.3 system-ui,sans-serif;color:#4b4039;padding:18px}
+  h1{font-size:20px;margin:0 0 12px} figure{margin:0} figcaption{padding:4px 2px}
+  .grid{display:grid;grid-template-columns:repeat(2,auto);gap:12px;justify-content:start} .pair{display:flex;gap:8px}
+  .l img{width:420px;height:236px;display:block} .p img{width:133px;height:236px;display:block}
+</style></head>
+<body>
+<h1>Fluffstead world: poster stills (landscape 1600x900 + portrait 750x1334), sections 0-7</h1>
+<div class="grid" id="g"></div>
+<script type="module">
+// Contact sheet of world/posters/ (tools/posters.mjs screenshots this page into posters/CONTACT.png).
+import {SECTIONS} from '../src/story.js';
+const v = Date.now();
+document.getElementById('g').innerHTML = SECTIONS.map((s, i) => `<div class="pair">
+  <figure class="l"><img src="../posters/${i}.webp?${v}" alt="${s}"><figcaption>${i} ${s}</figcaption></figure>
+  <figure class="p"><img src="../posters/${i}-portrait.webp?${v}" alt="${s} portrait"><figcaption>portrait</figcaption></figure></div>`).join('');
+window.loaded = Promise.all([...document.images].map(im => im.decode().catch(() => null))).then(() => document.documentElement.scrollHeight);
+</script>
+</body>
+</html>

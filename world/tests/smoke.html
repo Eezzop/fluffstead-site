@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>world smoke</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#fff}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Driven by tests/smoke.mjs. ?mode=live|reduced|footer&q=low|medium|high. window.result resolves to a JSON-able report.
+import {createWorld, SECTION_COUNT} from '../world.js';
+import {createFooterRunner} from '../footer.js';
+const Q = new URLSearchParams(location.search), mode = Q.get('mode') || 'live', c = document.getElementById('c');
+const raf = () => new Promise(r => requestAnimationFrame(() => r()));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/** Non-blank: render a still, copy it to a 2D canvas in the same task, measure the luminance spread and the number of distinct colours. */
+function sample(w){
+  const k = document.createElement('canvas'); k.width = 96; k.height = 96; const g = k.getContext('2d', {willReadFrequently: true}); g.drawImage(c, 0, 0, 96, 96);
+  const d = g.getImageData(0, 0, 96, 96).data, L = []; const set = new Set();
+  for(let i = 0; i < d.length; i += 4){ L.push(.2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]); set.add((d[i] >> 3) << 10 | (d[i + 1] >> 3) << 5 | d[i + 2] >> 3); }
+  const m = L.reduce((a, b) => a + b, 0) / L.length, sd = Math.sqrt(L.reduce((a, b) => a + (b - m) * (b - m), 0) / L.length);
+  return {mean: +m.toFixed(1), sd: +sd.toFixed(1), colours: set.size};
+}
+window.result = (async () => {
+  const r = {mode, w: innerWidth, h: innerHeight};
+  try{
+    if(mode === 'footer'){
+      const f = createFooterRunner(c, {quality: Q.get('q') || 'medium', reducedMotion: Q.has('rm')}); await f.ready;
+      await sleep(600); r.running = f.stats().running; f.stop(); f.renderAt(3); r.pixels = sample(); r.stats = f.stats();
+      f.start(); await sleep(300); r.restarted = f.stats().running; f.dispose(); return r;
+    }
+    const w = createWorld(c, {quality: Q.get('q') || 'medium', reducedMotion: mode === 'reduced'});
+    window.world = w;
+    try{ await w.ready; r.ready = true; }catch(e){ r.ready = false; r.error = e.message; return r; }
+    await w.complete;
+    r.sections = [];
+    for(let i = 0; i < SECTION_COUNT; i++){ w.renderAt(i); const px = sample(); r.sections.push({s: i, ...px, calls: w.stats().calls, tris: w.stats().triangles}); }
+    if(Q.has('safeTop')){   // safe area: the subject of every section is centred in the uncovered rectangle
+      const sa = {top: Math.round(+Q.get('safeTop') * innerHeight), bottom: Math.round(+(Q.get('safeBottom') || 0) * innerHeight)}; w.setSafeArea(sa);
+      const cx = innerWidth / 2, cy = sa.top + (innerHeight - sa.top - sa.bottom) / 2; r.safe = [];
+      for(let i = 0; i < SECTION_COUNT; i++){ w.renderAt(i); const st = w.stats(); r.safe.push({s: i, dx: st.subject.x - cx, dy: st.subject.y - cy, ...sample()}); }
+      w.setSafeArea(null);
+    }
+    if(mode === 'reduced'){
+      // static path: nothing runs on its own; setSection re-renders on demand
+      w.setSection(3); const f0 = w.stats().frames; await sleep(700); r.static = w.stats().frames === f0; w.setSection(5); r.onDemand = w.stats().frames === f0 + 1;
+    } else {
+      // live path: native-scroll style progress updates, real rAF frames for 2 s, frame cost
+      w.setProgress(0); await sleep(300); const t0 = performance.now(); let n = 0;
+      while(performance.now() - t0 < 2000){ w.setProgress((performance.now() - t0) / 2000); await raf(); n++; }
+      r.liveFps = Math.round(n / 2); r.stats = w.stats();
+      const off = w.onMusicChange(() => {}); r.musicApi = typeof off === 'function'; off();
+    }
+    w.dispose(); r.disposed = true;
+  }catch(e){ r.error = String(e && e.stack || e); }
+  return r;
+})();
+</script>
+</body>
+</html>

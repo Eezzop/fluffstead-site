@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>footer capture</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Deterministic stills of the footer runner (tests, previews): window.shot(t) renders time t seconds.
+import {createFooterRunner} from '../footer.js';
+const Q = new URLSearchParams(location.search);
+window.errors = [];
+addEventListener('error', e => window.errors.push(String(e.message)));
+const f = createFooterRunner(document.getElementById('c'), {quality: Q.get('q') || 'high', capture: true});
+window.world = f;
+window.boot = f.ready.then(() => 'ok', e => 'fail: ' + e.message);
+window.shot = async (t) => { f.resize(); f.renderAt(t); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return f.stats(); };
+</script>
+</body>
+</html>

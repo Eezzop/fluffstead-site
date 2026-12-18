@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>world capture</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100vw;height:100vh}</style></head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Deterministic still renderer for posters and tests: ?q=high|medium|low. The driver calls window.shot(s) and screenshots the page.
+import {createWorld} from '../world.js';
+const Q = new URLSearchParams(location.search);
+window.errors = [];
+addEventListener('error', e => window.errors.push(String(e.message)));
+addEventListener('unhandledrejection', e => window.errors.push('rejection: ' + (e.reason && e.reason.message || e.reason)));
+const w = createWorld(document.getElementById('c'), {quality: Q.get('q') || 'high', capture: true});
+window.world = w;
+window.boot = w.ready.then(() => w.complete).then(() => 'ok', e => 'fail: ' + e.message);
+window.shot = async (s, outfit, view, safe) => { w.debugView(view || null); w.setSafeArea(safe || null); w.resize(); if(outfit != null){ w.renderAt(s); while(w.cycleOutfit() !== outfit){} } w.renderAt(s); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return w.stats(); };
+</script>
+</body>
+</html>

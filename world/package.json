@@ -1,0 +1,13 @@
+{
+  "name": "fluffstead-world",
+  "private": true,
+  "type": "module",
+  "description": "Fluffstead showcase site: the 3D scroll world module (see README.md). Zero dependencies.",
+  "scripts": {
+    "assets": "node tools/build-assets.mjs",
+    "posters": "node tools/posters.mjs",
+    "test": "node tests/run.mjs",
+    "smoke": "node tests/smoke.mjs",
+    "serve": "node tools/serve.mjs"
+  }
+}

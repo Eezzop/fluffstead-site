@@ -1,0 +1,563 @@
+{
+ "source": "idle-game/assets/models (optimised by world/tools/build-assets.mjs)",
+ "files": {
+  "biscuit_0.glb": {
+   "from": "pets/biscuit_0.glb",
+   "bytes": 79752,
+   "srcBytes": 85804,
+   "tris": 860,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "biscuit_1.glb": {
+   "from": "pets/biscuit_1.glb",
+   "bytes": 79500,
+   "srcBytes": 85548,
+   "tris": 860,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "biscuit_3.glb": {
+   "from": "pets/biscuit_3.glb",
+   "bytes": 79508,
+   "srcBytes": 85560,
+   "tris": 860,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "biscuit.glb": {
+   "from": "pets/biscuit.glb",
+   "bytes": 82364,
+   "srcBytes": 85556,
+   "tris": 860,
+   "clips": [
+    "Idle",
+    "Walk",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "waffles.glb": {
+   "from": "pets/waffles.glb",
+   "bytes": 73308,
+   "srcBytes": 79360,
+   "tris": 760,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "clover.glb": {
+   "from": "pets/clover.glb",
+   "bytes": 87828,
+   "srcBytes": 93928,
+   "tris": 940,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "nibbles.glb": {
+   "from": "pets/nibbles.glb",
+   "bytes": 54868,
+   "srcBytes": 57912,
+   "tris": 660,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "pip.glb": {
+   "from": "pets/pip.glb",
+   "bytes": 56524,
+   "srcBytes": 61168,
+   "tris": 620,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "lily.glb": {
+   "from": "pets/lily.glb",
+   "bytes": 71756,
+   "srcBytes": 75240,
+   "tris": 860,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "mochi.glb": {
+   "from": "pets/mochi.glb",
+   "bytes": 57512,
+   "srcBytes": 60932,
+   "tris": 700,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "cloudy.glb": {
+   "from": "pets/cloudy.glb",
+   "bytes": 75028,
+   "srcBytes": 79196,
+   "tris": 860,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "quack.glb": {
+   "from": "pets/quack.glb",
+   "bytes": 60948,
+   "srcBytes": 65596,
+   "tris": 700,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "truffle.glb": {
+   "from": "pets/truffle.glb",
+   "bytes": 74652,
+   "srcBytes": 80700,
+   "tris": 760,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "ember.glb": {
+   "from": "pets/ember.glb",
+   "bytes": 77864,
+   "srcBytes": 83916,
+   "tris": 800,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "hoot.glb": {
+   "from": "pets/hoot.glb",
+   "bytes": 67224,
+   "srcBytes": 71864,
+   "tris": 880,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "frost.glb": {
+   "from": "pets/frost.glb",
+   "bytes": 86460,
+   "srcBytes": 89500,
+   "tris": 1060,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "splash.glb": {
+   "from": "pets/splash.glb",
+   "bytes": 74812,
+   "srcBytes": 79356,
+   "tris": 840,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "prickle.glb": {
+   "from": "pets/prickle.glb",
+   "bytes": 80996,
+   "srcBytes": 84036,
+   "tris": 960,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "snooze.glb": {
+   "from": "pets/snooze.glb",
+   "bytes": 73872,
+   "srcBytes": 79168,
+   "tris": 820,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "bandit.glb": {
+   "from": "pets/bandit.glb",
+   "bytes": 80388,
+   "srcBytes": 86440,
+   "tris": 860,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "zephyr.glb": {
+   "from": "pets/zephyr.glb",
+   "bytes": 112344,
+   "srcBytes": 120048,
+   "tris": 1120,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "aurora.glb": {
+   "from": "pets/aurora.glb",
+   "bytes": 98296,
+   "srcBytes": 101788,
+   "tris": 1160,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "inkling.glb": {
+   "from": "pets/inkling.glb",
+   "bytes": 113332,
+   "srcBytes": 118372,
+   "tris": 1420,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "plume.glb": {
+   "from": "pets/plume.glb",
+   "bytes": 134872,
+   "srcBytes": 138772,
+   "tris": 1560,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "flora.glb": {
+   "from": "pets/flora.glb",
+   "bytes": 72872,
+   "srcBytes": 77140,
+   "tris": 880,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "stardust.glb": {
+   "from": "pets/stardust.glb",
+   "bytes": 97440,
+   "srcBytes": 101980,
+   "tris": 1100,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "celeste.glb": {
+   "from": "pets/celeste.glb",
+   "bytes": 57648,
+   "srcBytes": 61680,
+   "tris": 680,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "solara.glb": {
+   "from": "pets/solara.glb",
+   "bytes": 89256,
+   "srcBytes": 93156,
+   "tris": 1060,
+   "clips": [
+    "Idle",
+    "Sleep",
+    "Happy"
+   ]
+  },
+  "barn.glb": {
+   "from": "ranch/barn.glb",
+   "bytes": 87196,
+   "srcBytes": 87220,
+   "tris": 1788,
+   "clips": []
+  },
+  "coop.glb": {
+   "from": "ranch/coop.glb",
+   "bytes": 67320,
+   "srcBytes": 67344,
+   "tris": 1316,
+   "clips": []
+  },
+  "well.glb": {
+   "from": "ranch/well.glb",
+   "bytes": 81332,
+   "srcBytes": 81344,
+   "tris": 1740,
+   "clips": []
+  },
+  "windmill.glb": {
+   "from": "ranch/windmill.glb",
+   "bytes": 110112,
+   "srcBytes": 110144,
+   "tris": 2296,
+   "clips": [
+    "Spin"
+   ]
+  },
+  "market_stall.glb": {
+   "from": "ranch/market_stall.glb",
+   "bytes": 99764,
+   "srcBytes": 99788,
+   "tris": 1916,
+   "clips": []
+  },
+  "mailbox.glb": {
+   "from": "ranch/mailbox.glb",
+   "bytes": 38160,
+   "srcBytes": 38172,
+   "tris": 748,
+   "clips": []
+  },
+  "lantern_post.glb": {
+   "from": "ranch/lantern_post.glb",
+   "bytes": 35232,
+   "srcBytes": 35256,
+   "tris": 700,
+   "clips": []
+  },
+  "hay_bale.glb": {
+   "from": "ranch/hay_bale.glb",
+   "bytes": 32640,
+   "srcBytes": 32652,
+   "tris": 640,
+   "clips": []
+  },
+  "signpost.glb": {
+   "from": "ranch/signpost.glb",
+   "bytes": 31064,
+   "srcBytes": 31072,
+   "tris": 584,
+   "clips": []
+  },
+  "pond.glb": {
+   "from": "ranch/pond.glb",
+   "bytes": 44008,
+   "srcBytes": 44032,
+   "tris": 736,
+   "clips": []
+  },
+  "terrace_wall.glb": {
+   "from": "ranch/terrace_wall.glb",
+   "bytes": 9476,
+   "srcBytes": 9488,
+   "tris": 160,
+   "clips": []
+  },
+  "stairs_stone.glb": {
+   "from": "ranch/stairs_stone.glb",
+   "bytes": 9228,
+   "srcBytes": 9240,
+   "tris": 164,
+   "clips": []
+  },
+  "fence.glb": {
+   "from": "ranch/fence.glb",
+   "bytes": 3456,
+   "srcBytes": 3468,
+   "tris": 48,
+   "clips": []
+  },
+  "fence_post.glb": {
+   "from": "ranch/fence_post.glb",
+   "bytes": 2360,
+   "srcBytes": 2372,
+   "tris": 24,
+   "clips": []
+  },
+  "trough_water.glb": {
+   "from": "ranch/trough_water.glb",
+   "bytes": 18964,
+   "srcBytes": 18976,
+   "tris": 360,
+   "clips": []
+  },
+  "tree_round.glb": {
+   "from": "env/tree_round.glb",
+   "bytes": 15592,
+   "srcBytes": 15604,
+   "tris": 240,
+   "clips": []
+  },
+  "tree_pine.glb": {
+   "from": "env/tree_pine.glb",
+   "bytes": 6080,
+   "srcBytes": 6092,
+   "tris": 116,
+   "clips": []
+  },
+  "bush.glb": {
+   "from": "env/bush.glb",
+   "bytes": 13160,
+   "srcBytes": 13172,
+   "tris": 200,
+   "clips": []
+  },
+  "rock_a.glb": {
+   "from": "env/rock_a.glb",
+   "bytes": 5964,
+   "srcBytes": 5976,
+   "tris": 80,
+   "clips": []
+  },
+  "rock_b.glb": {
+   "from": "env/rock_b.glb",
+   "bytes": 7164,
+   "srcBytes": 7176,
+   "tris": 100,
+   "clips": []
+  },
+  "flower_cluster.glb": {
+   "from": "env/flower_cluster.glb",
+   "bytes": 35988,
+   "srcBytes": 36000,
+   "tris": 580,
+   "clips": []
+  },
+  "mushroom.glb": {
+   "from": "env/mushroom.glb",
+   "bytes": 13156,
+   "srcBytes": 13168,
+   "tris": 200,
+   "clips": []
+  },
+  "cloud_a.glb": {
+   "from": "env/cloud_a.glb",
+   "bytes": 8364,
+   "srcBytes": 8376,
+   "tris": 120,
+   "clips": []
+  },
+  "cloud_b.glb": {
+   "from": "env/cloud_b.glb",
+   "bytes": 7184,
+   "srcBytes": 7196,
+   "tris": 100,
+   "clips": []
+  },
+  "h_crown.glb": {
+   "from": "accessories/h_crown.glb",
+   "bytes": 12924,
+   "srcBytes": 12936,
+   "tris": 196,
+   "clips": []
+  },
+  "n_scarf.glb": {
+   "from": "accessories/n_scarf.glb",
+   "bytes": 22788,
+   "srcBytes": 22800,
+   "tris": 360,
+   "clips": []
+  },
+  "n_bandana.glb": {
+   "from": "accessories/n_bandana.glb",
+   "bytes": 24476,
+   "srcBytes": 24484,
+   "tris": 388,
+   "clips": []
+  },
+  "f_round_specs.glb": {
+   "from": "accessories/f_round_specs.glb",
+   "bytes": 40804,
+   "srcBytes": 40812,
+   "tris": 660,
+   "clips": []
+  },
+  "h_flower.glb": {
+   "from": "accessories/h_flower.glb",
+   "bytes": 39596,
+   "srcBytes": 39604,
+   "tris": 640,
+   "clips": []
+  },
+  "n_bell.glb": {
+   "from": "accessories/n_bell.glb",
+   "bytes": 23988,
+   "srcBytes": 23996,
+   "tris": 380,
+   "clips": []
+  },
+  "h_blossom_crown.glb": {
+   "from": "accessories/h_blossom_crown.glb",
+   "bytes": 36968,
+   "srcBytes": 36980,
+   "tris": 596,
+   "clips": []
+  },
+  "b_wing_cape.glb": {
+   "from": "accessories/b_wing_cape.glb",
+   "bytes": 28816,
+   "srcBytes": 28824,
+   "tris": 512,
+   "clips": []
+  },
+  "h_straw.glb": {
+   "from": "accessories/h_straw.glb",
+   "bytes": 9584,
+   "srcBytes": 9592,
+   "tris": 140,
+   "clips": []
+  },
+  "n_wool_scarf.glb": {
+   "from": "accessories/n_wool_scarf.glb",
+   "bytes": 28800,
+   "srcBytes": 28812,
+   "tris": 460,
+   "clips": []
+  },
+  "b_seed_satchel.glb": {
+   "from": "accessories/b_seed_satchel.glb",
+   "bytes": 30636,
+   "srcBytes": 30644,
+   "tris": 588,
+   "clips": []
+  }
+ },
+ "totalBytes": 3333568,
+ "totalTris": 45376
+}

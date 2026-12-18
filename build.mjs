@@ -277,6 +277,11 @@ export function writeVercelJson() {
     outputDirectory: 'dist',
     cleanUrls: false,
     trailingSlash: true,
+    // the old game-domain legal URLs are used by the Google OAuth consent screen: keep them alive
+    redirects: [
+      { source: '/privacy.html', destination: '/privacy/', statusCode: 301 },
+      { source: '/terms.html', destination: '/terms/', statusCode: 301 },
+    ],
     headers: [
       { source: '/(.*)', headers: [
         { key: 'Content-Security-Policy', value: csp },
