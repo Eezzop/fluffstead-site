@@ -5,6 +5,7 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { safeArea } from '../src/js/story.js';
 import { build, weights, PAGES, site, nav, pets, patchNotes, patchNext, faq, importMapHash } from '../build.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -264,4 +265,19 @@ test('no nested boxes: no card background/border inside another card surface', (
   const css = read(join(ROOT, 'src', 'css', 'site.css'));
   for (const gone of ['.pet-art', '.rar-', '.tiles', '.peek-grid', '.mini-pets a { display: grid; place-items: center; min-height: 54px; background']) assert.ok(!css.includes(gone), 'removed: ' + gone);
   assert.ok(!/\.pet\s*\{[^}]*border:/.test(css) && !/\.tip\s*\{[^}]*border:/.test(css) && !/\.note\s*\{[^}]*border:/.test(css));
+});
+
+test('mobile layout: every beat declares a panel position, compact panels, free region maths', () => {
+  const home = read(join(DIST, 'index.html'));
+  const pos = [...home.matchAll(/data-beat="(\d)" data-pos="(top|bottom)"/g)].map(m => m[2]);
+  assert.deepEqual(pos, ['top', 'top', 'top', 'top', 'top', 'top', 'bottom', 'bottom'], 'panel positions per beat');
+  const css = read(join(ROOT, 'src', 'css', 'site.css'));
+  assert.match(css, /@media \(max-width: 859px\) \{\s*\.beat \{ align-items: flex-start/);
+  assert.match(css, /\.beat\[data-pos="bottom"\] \{ align-items: flex-end/);
+  // free region: panel at the top -> top inset = panel bottom; at the bottom -> bottom inset; side panel on wide screens -> left/right
+  assert.deepEqual(safeArea({ t: 72, l: 12, w: 351, h: 250 }, 375, 812, 64), { top: 322, bottom: 0, left: 0, right: 0 });
+  assert.deepEqual(safeArea({ t: 560, l: 12, w: 351, h: 220 }, 375, 812, 64), { top: 64, bottom: 252, left: 0, right: 0 });
+  assert.deepEqual(safeArea({ t: 200, l: 80, w: 540, h: 300 }, 1440, 900, 64), { top: 64, bottom: 0, left: 620, right: 0 });
+  assert.deepEqual(safeArea({ t: 200, l: 820, w: 540, h: 300 }, 1440, 900, 64), { top: 64, bottom: 0, left: 0, right: 620 });
+  assert.deepEqual(safeArea(null, 375, 812, 64), { top: 64, bottom: 0, left: 0, right: 0 });
 });

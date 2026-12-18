@@ -14,6 +14,23 @@ export function stageIndex(p, n, beat = 2) {
   return clamp(Math.floor(x * 4), 0, 3);
 }
 
+/**
+ * Free region for the 3D subject, as the CSS px covered on each edge: the header plus the current beat's text panel.
+ * m = the panel's resting box inside its beat {t, l, w, h} (offsetTop/Left/Width/Height, stable while scrolling) or null.
+ * Wide screens with a side panel report left or right; narrow screens report top (panel in the upper half) or bottom.
+ */
+export function safeArea(m, vw, vh, headerH) {
+  const out = { top: headerH, bottom: 0, left: 0, right: 0 };
+  if (m) {
+    if (vw >= 860 && m.w < vw * 0.6) {
+      if (m.l + m.w / 2 < vw / 2) out.left = Math.min(vw, m.l + m.w); else out.right = Math.min(vw, vw - m.l);
+    } else if (m.t + m.h / 2 < vh / 2) out.top = Math.max(headerH, Math.min(vh, m.t + m.h));
+    else out.bottom = Math.max(0, Math.min(vh, vh - m.t));
+  }
+  for (const k in out) out[k] = Math.round(out[k]);
+  return out;
+}
+
 export function createStory({ story, beats, onProgress, onSection }) {
   let top = 0, height = 0, vh = 0, queued = false, current = -1, alive = true;
   const measure = () => {

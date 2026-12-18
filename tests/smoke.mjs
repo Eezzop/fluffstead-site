@@ -131,6 +131,12 @@ async function commonHomeChecks(pg, label, { mobile }) {
     await sleep(800);
     const st = await pg.eval(`(()=>{const p=document.querySelectorAll('.beat .panel')[${i}];const r=p.getBoundingClientRect();return {op:getComputedStyle(p).opacity,inView:r.top<innerHeight&&r.bottom>0,txt:p.innerText.length}})()`);
     check(Number(st.op) === 1 && st.inView && st.txt > 20, `${label}: beat ${i} text visible`);
+    if (mobile) {
+      const g = await pg.eval(`(()=>{const b=document.querySelectorAll('.beat')[${i}];const p=b.querySelector('.panel').getBoundingClientRect();const hh=document.querySelector('.site-header .bar').getBoundingClientRect().bottom;return {top:p.top,bottom:p.bottom,h:p.height,pos:b.dataset.pos,hh,vh:innerHeight}})()`);
+      check(g.h <= g.vh * 0.42, `${label}: beat ${i} panel is compact (${Math.round(g.h)}px of ${g.vh})`);
+      check(g.top >= g.hh - 1 || g.pos === 'bottom', `${label}: beat ${i} panel clears the header`);
+      check(g.pos === 'bottom' ? g.top > g.vh * 0.45 : g.bottom < g.vh * 0.45, `${label}: beat ${i} panel sits ${g.pos}, leaving the middle free`);
+    }
   }
   await pg.scrollTo(0);
   // footer: still runner scene and the big final CTA
@@ -175,6 +181,14 @@ async function scenarioMobile() {
   await pg.goto(URL0 + '/faq/', 200);
   await pg.click('.qa:nth-of-type(2) summary');
   check(await pg.eval(`document.querySelectorAll('.qa')[1].open`), 'mobile: FAQ item opens');
+}
+
+async function scenarioMobile390() {
+  console.log('mobile 390x844');
+  const pg = await Page.open(cdp, { w: 390, h: 844, mobile: true, init: NO_WORLD });
+  await pg.goto(URL0 + '/');
+  await commonHomeChecks(pg, 'mobile390', { mobile: true, vh: 844 });
+  cleanConsole(pg, 'mobile390');
 }
 
 async function scenarioDesktop() {
@@ -230,7 +244,7 @@ async function scenarioNoJs() {
 const fakeWorld = ({ runner = true, onMusic = false } = {}) => `window.__calls=[];window.__FLUFFSTEAD_TEST_WORLD__={${runner ? `createFooterRunner(canvas,opts){window.__calls.push(['runner',JSON.stringify(opts)]);canvas.width=64;canvas.height=32;
   return {ready:new Promise(r=>setTimeout(r,100)),setActive(b){window.__calls.push(['runnerActive',b])},dispose(){window.__calls.push(['runnerDispose'])}}},` : ''}createWorld(canvas,opts){window.__calls.push(['create',JSON.stringify(opts)]);
   canvas.width=64;canvas.height=64;const c=canvas.getContext('2d');c.fillStyle='#8fb996';c.fillRect(0,0,64,64);
-  return {ready:new Promise(r=>setTimeout(r,150)),setProgress(p){window.__p=p},setSection(i){window.__calls.push(['section',i])},pointer(x,y){window.__calls.push(['pointer',x,y])},
+  return {ready:new Promise(r=>setTimeout(r,150)),setSafeArea(a){window.__safe=a;window.__calls.push(['safe',JSON.stringify(a)])},setProgress(p){window.__p=p},setSection(i){window.__calls.push(['section',i])},pointer(x,y){window.__calls.push(['pointer',x,y])},
   setMusic(b){window.__calls.push(['music',b])},${onMusic ? 'onMusicChange(cb){window.__musicCb=cb;return ()=>{}},' : ''}resize(){window.__calls.push(['resize'])},dispose(){window.__calls.push(['dispose'])}}}};`;
 const FAKE_WORLD = fakeWorld();
 
@@ -272,6 +286,26 @@ async function scenarioStage() {
   await pg.scrollTo(0); await sleep(600);
   check(await pg.eval(`window.__calls.filter(c=>c[0]==='runnerActive').pop()[1]`) === false, 'runner: paused when off screen');
   cleanConsole(pg, 'stage');
+}
+
+async function scenarioSafeArea() {
+  console.log('safe area sent to the world (mobile and desktop)');
+  for (const [w, h, mobile] of [[375, 812, true], [1440, 900, false]]) {
+    const pg = await Page.open(cdp, { w, h, mobile, init: fakeWorld() });
+    await pg.goto(URL0 + '/', 2500);
+    for (const i of [0, 3, 6]) {
+      await pg.scrollTo(await pg.eval(`document.querySelectorAll('.beat')[${i}].offsetTop`)); await sleep(500);
+      const r = await pg.eval(`(()=>{const p=document.querySelectorAll('.beat')[${i}].querySelector('.panel').getBoundingClientRect();return {a:window.__safe,p:{t:p.top,b:p.bottom,l:p.left,r:p.right},vw:innerWidth,vh:innerHeight}})()`);
+      const a = r.a;
+      check(!!a, `safe area ${w}: setSafeArea called for beat ${i}`);
+      if (!a) continue;
+      const fx0 = a.left, fy0 = a.top, fx1 = r.vw - a.right, fy1 = r.vh - a.bottom;   // the free rectangle
+      const ox = Math.min(fx1, r.p.r) - Math.max(fx0, r.p.l), oy = Math.min(fy1, r.p.b) - Math.max(fy0, r.p.t);
+      const covered = !(ox > 3 && oy > 3);
+      check(covered, `safe area ${w}: the free region does not intersect the beat ${i} panel (${JSON.stringify(a)})`);
+      check(a.top >= 60, `safe area ${w}: header is always excluded (top ${a.top})`);
+    }
+  }
 }
 
 async function scenarioMusicSync() {
@@ -328,11 +362,13 @@ async function scenarioRealWorld() {
 
 try {
   await scenarioMobile();
+  await scenarioMobile390();
   await scenarioDesktop();
   await scenarioReduced();
   await scenarioNoWebGL();
   await scenarioNoJs();
   await scenarioStage();
+  await scenarioSafeArea();
   await scenarioMusicSync();
   await scenarioWorldFails();
   await scenarioRealWorld();

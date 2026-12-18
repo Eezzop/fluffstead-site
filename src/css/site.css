@@ -132,6 +132,24 @@ html:not(.js) .bar { flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; }
 .mini-pets a:hover img { transform: translateY(-3px); }
 .mini-pets img { transition: transform .2s ease; }
 
+/* narrow screens: compact panels that leave the 3D subject (egg, pets) free. Each beat says where its panel sits (data-pos): the
+   subject lives in the lower/middle part of the portrait frame, so panels sit at the top; the last two beats sit at the bottom.
+   main.js tells the world the free region through world.setSafeArea(). */
+@media (max-width: 859px) {
+  .beat { align-items: flex-start; padding: calc(var(--header-h) + 6px) 12px 16px; }
+  .beat[data-pos="bottom"] { align-items: flex-end; padding: calc(var(--header-h) + 6px) 12px 20px; }
+  .panel { max-width: none; padding: 14px 18px 16px; clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+  .panel h1 { font-size: clamp(1.6rem, 7vw, 1.95rem); }
+  .panel h2 { font-size: clamp(1.4rem, 6vw, 1.7rem); margin-bottom: .3em; }
+  .panel p { font-size: .95rem; line-height: 1.45; margin-bottom: .6em; }
+  .hero-panel .sub { font-size: .95rem; }
+  .panel .cta-row { margin-top: .7em; gap: 8px; }
+  .panel .btn { min-height: 44px; padding: 0 20px; }
+  .stage-chips { margin-top: .6em; gap: 4px; }
+  .stage-chips li { padding: 4px 12px; }
+  .fallback-only { display: none; }
+}
+
 /* stage (3D or poster backdrop), only in stage mode */
 .stage { position: fixed; inset: 0; z-index: 0; background: #dcebea; overflow: hidden; }
 .stage .layer { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; background: linear-gradient(180deg, var(--g1), var(--g2)); }

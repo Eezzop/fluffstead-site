@@ -2,7 +2,7 @@
 // Modes: "poster mode" (default: a normal page with a still image per beat; no-JS, reduced motion, no WebGL,
 // slow device, world missing) and "stage mode" (a fixed canvas with the 3D world behind native scrolling).
 import './nav.js';
-import { createStory, stageIndex } from './story.js';
+import { createStory, stageIndex, safeArea } from './story.js';
 import { createWorld as createStubWorld } from './world-stub.js';
 
 const html = document.documentElement;
@@ -78,6 +78,10 @@ function benchmark(frames = 30, warmup = 8) {
   });
 }
 
+// Free region for the 3D subject: the part of the viewport not covered by the header or by the current beat's text panel.
+// Measured from the panel's resting position inside its beat (offsetTop/offsetLeft), so it does not jitter while scrolling; the
+// world gets it on every section change, resize and font load via world.setSafeArea({top, bottom, left, right}) (CSS px of each edge
+// that is covered). Optional call: skipped when the world does not have it.
 async function startStage() {
   let mod;
   try { mod = await getWorldModule(); } catch (e) { console.warn('world module failed to load, keeping posters'); return; }
@@ -120,11 +124,19 @@ async function startStage() {
   } catch (e) { revert('createWorld threw'); return; }
   if (world.stub) { revert(''); return; }
 
-  let section = 0;
+  let section = 0, lastSafe = '';
+  const pushSafe = () => {
+    if (typeof world.setSafeArea !== 'function') return;
+    const hdr = document.querySelector('.site-header .bar')?.offsetHeight || 64;
+    const p = beats[section]?.querySelector('.panel');
+    const a = safeArea(p ? { t: p.offsetTop, l: p.offsetLeft, w: p.offsetWidth, h: p.offsetHeight } : null, innerWidth, innerHeight, hdr), key = JSON.stringify(a);
+    if (key !== lastSafe) { lastSafe = key; try { world.setSafeArea(a); } catch {} }
+  };
+  document.fonts?.ready.then(pushSafe);
   story = createStory({
     story: document.getElementById('story'), beats,
     onProgress: p => { world.setProgress(p); setChips(stageIndex(p, beats.length)); },
-    onSection: i => { section = i; layers.forEach((l, k) => l.classList.toggle('on', k === i)); world.setSection(i); },
+    onSection: i => { section = i; layers.forEach((l, k) => l.classList.toggle('on', k === i)); pushSafe(); world.setSection(i); },
   });
 
   const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000));
@@ -142,7 +154,7 @@ async function startStage() {
   };
   addEventListener('pointermove', onMove, { passive: true });
   let rt = 0;
-  const onResize = () => { clearTimeout(rt); rt = setTimeout(() => world.resize(), 120); };
+  const onResize = () => { clearTimeout(rt); rt = setTimeout(() => { pushSafe(); world.resize(); }, 120); };
   addEventListener('resize', onResize);
   cleanup.push(() => { removeEventListener('pointermove', onMove); removeEventListener('resize', onResize); });
   addEventListener('pagehide', () => { try { world.dispose(); } catch {} }, { once: true });
@@ -168,6 +180,7 @@ async function startStage() {
       if (!unsub) paint(typeof r === 'boolean' ? r : next);
     });
   }
+  pushSafe();
   world.setSection(section);
 }
 
