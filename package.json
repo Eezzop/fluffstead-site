@@ -1,0 +1,15 @@
+{
+  "name": "fluffstead-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Fluffstead showcase website (static, zero dependencies)",
+  "scripts": {
+    "build": "node build.mjs --report",
+    "test": "node --test tests/build.test.mjs",
+    "smoke": "node tests/smoke.mjs",
+    "check": "node build.mjs && node --test tests/build.test.mjs && node tests/smoke.mjs",
+    "dev": "node build.mjs && node scripts/serve.mjs --watch"
+  },
+  "engines": { "node": ">=22" }
+}

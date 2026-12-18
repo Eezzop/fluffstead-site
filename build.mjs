@@ -1,0 +1,316 @@
+// Zero-dependency static site build: templates + data/*.json -> dist/
+// Usage: node build.mjs            (build)
+//        node build.mjs --report   (build and print the page weight report)
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, cpSync, readdirSync, statSync } from 'node:fs';
+import { join, dirname, extname, relative, posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import { createHash } from 'node:crypto';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const DIST = join(ROOT, 'dist');
+const read = p => readFileSync(join(ROOT, p), 'utf8');
+const json = p => JSON.parse(read(p));
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+export const site = json('data/site.json');
+export const nav = json('data/nav.json');
+export const pets = json('data/pets.json').species;
+export const patchNotes = json('data/patch-notes.json').entries;
+export const faq = json('data/faq.json').items;
+
+// ---------------------------------------------------------------- templating
+function render(tpl, vars) {
+  return tpl
+    .replace(/\{\{\{\s*(\w+)\s*\}\}\}/g, (_, k) => (k in vars ? vars[k] : (() => { throw new Error('missing var ' + k); })()))
+    .replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => (k in vars ? esc(vars[k]) : (() => { throw new Error('missing var ' + k); })()));
+}
+
+// ---------------------------------------------------------------- data renderers
+const RARITY_ORDER = ['common', 'rare', 'epic', 'legendary'];
+const RARITY_NOTE = {
+  common: 'Friendly first friends. You will meet these early.',
+  rare: 'A little harder to find, with a bit more going on.',
+  epic: 'Showy and uncommon. A joy when one hatches.',
+  legendary: 'The rarest friends on the ranch.',
+};
+const STAGE_NAMES = ['baby', 'young', 'adult', 'elder'];
+
+function petCard(p) {
+  const stages = STAGE_NAMES.map((s, i) =>
+    `<li><img src="/img/stages/${p.id}-${i}.webp" alt="" width="48" height="48" loading="lazy" decoding="async"${i ? ' class="sil"' : ''}><span>${s}</span></li>`).join('');
+  return `<article class="pet" id="${p.id}">
+<div class="pet-art"><img src="/img/pets/${p.id}.webp" alt="${esc(p.name)}, a ${esc(p.kind)}" width="160" height="160" loading="lazy" decoding="async"></div>
+<h3>${esc(p.name)}</h3>
+<p class="meta"><span class="rar rar-${p.rarity}">${p.rarity}</span><span>${esc(p.kind)}</span></p>
+<p>${esc(p.text)}</p>
+<ol class="stages" aria-label="Growth stages of ${esc(p.name)}">${stages}</ol>
+</article>`;
+}
+
+function petsGrid() {
+  return RARITY_ORDER.map(r => {
+    const list = pets.filter(p => p.rarity === r);
+    return `<section class="rarity" aria-labelledby="r-${r}">
+<h2 id="r-${r}">${r[0].toUpperCase() + r.slice(1)} <small>${list.length} species</small></h2>
+<p class="lede">${RARITY_NOTE[r]}</p>
+<div class="pet-grid">${list.map(petCard).join('\n')}</div>
+</section>`;
+  }).join('\n');
+}
+
+function collectGrid() {
+  return `<ul class="mini-pets" aria-label="All 25 species">${pets.map(p =>
+    `<li><a href="/pets/#${p.id}" aria-label="${esc(p.name)}"><img src="/img/stages/${p.id}-0.webp" alt="" width="48" height="48" loading="lazy" decoding="async"></a></li>`).join('')}</ul>`;
+}
+
+function patchNotesHtml() {
+  return patchNotes.map(e => `<article class="note">
+<header><time datetime="${e.date}">${e.date}</time>${e.version ? `<span class="ver">${esc(e.version)}</span>` : ''}</header>
+<h2>${esc(e.title)}</h2>
+<ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+<p class="tags">${e.tags.map(t => `<span>${esc(t)}</span>`).join('')}</p>
+</article>`).join('\n');
+}
+
+function faqHtml() {
+  return faq.map((f, i) => `<details class="qa"${i === 0 ? ' open' : ''}><summary>${esc(f.q)}</summary><p>${esc(f.a).replace(/support@fluffstead\.com/g, '<a href="mailto:support@fluffstead.com">support@fluffstead.com</a>')}</p></details>`).join('\n');
+}
+
+function navHtml(currentId) {
+  const items = nav.primary.filter(i => i.enabled !== false).map(i =>
+    `<li><a href="${i.href}"${i.id === currentId ? ' aria-current="page"' : ''}>${esc(i.label)}</a></li>`).join('');
+  return `<ul id="site-menu" class="menu-list">${items}</ul>`;
+}
+
+function footerHtml() {
+  const links = nav.footer.filter(i => i.enabled !== false).map(i => `<li><a href="${i.href}">${esc(i.label)}</a></li>`).join('');
+  return `<footer class="site-footer">
+<div class="wrap foot-grid">
+<div><a class="brand" href="/"><img src="/icon.svg" alt="" width="32" height="32"><span>Fluffstead</span></a>
+<p>${esc(site.tagline)}</p></div>
+<nav aria-label="Footer"><ul>${links}<li><a href="mailto:${site.email}">Contact: ${site.email}</a></li></ul></nav>
+<p class="ai">${esc(site.aiSentence)}</p>
+</div>
+</footer>`;
+}
+
+function trailerBlock() {
+  if (!site.trailerUrl) return '';
+  return `<p class="trailer"><a class="btn ghost" href="${esc(site.trailerUrl)}">Watch the trailer</a></p>`;
+}
+
+// ---------------------------------------------------------------- pages
+const PAGES = [
+  { path: '/', file: 'home', nav: 'home', title: 'Fluffstead | A cosy pet-collecting game you play in your browser', desc: site.description, importmap: true, ld: true, home: true },
+  { path: '/pets/', file: 'pets', nav: 'pets', title: 'Pets | Fluffstead', desc: 'Meet all 25 Fluffstead species, from common to legendary: what they make, what they love to eat and how they grow from baby to elder.' },
+  { path: '/how-to-play/', file: 'how-to-play', nav: 'how-to-play', title: 'How to play | Fluffstead', desc: 'Short tips for your first days on the ranch: hatching, bonding, dressing up, cooking, the daily market, letters and playing offline.' },
+  { path: '/patch-notes/', file: 'patch-notes', nav: 'patch-notes', title: 'Patch notes | Fluffstead', desc: 'What changed in Fluffstead, newest first.' },
+  { path: '/faq/', file: 'faq', nav: 'faq', title: 'FAQ | Fluffstead', desc: 'Honest answers: is it free, where is my save, cloud save, offline play, devices, ads, AI art and how to reach us.' },
+  { path: '/privacy/', file: 'privacy', nav: 'privacy', title: 'Privacy | Fluffstead', desc: 'What Fluffstead and this website do and do not collect.' },
+  { path: '/terms/', file: 'terms', nav: 'terms', title: 'Terms of use | Fluffstead', desc: 'Plain-language terms of use for Fluffstead.' },
+  { path: '/404.html', file: '404', nav: '', title: 'Page not found | Fluffstead', desc: 'This page does not exist.', noindex: true, out: '404.html' },
+];
+export { PAGES };
+
+function jsonLd() {
+  return `<script type="application/ld+json">${JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'VideoGame',
+    name: site.name,
+    url: site.url + '/',
+    description: site.description,
+    image: site.url + site.shareImage,
+    genre: ['Casual', 'Idle', 'Pet collecting'],
+    gamePlatform: 'Web browser',
+    applicationCategory: 'Game',
+    operatingSystem: 'Any',
+    inLanguage: 'en',
+    isAccessibleForFree: true,
+    playMode: 'SinglePlayer',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR', url: site.playUrl },
+  })}</script>`;
+}
+
+const IMPORTMAP = JSON.stringify({ imports: { three: '/vendor/three/three.bundle.min.js' } });
+export const importMapHash = 'sha256-' + createHash('sha256').update(IMPORTMAP).digest('base64');
+
+function worldEntry() {
+  for (const f of ['index.js', 'world.js', 'src/index.js', 'src/world.js']) if (existsSync(join(ROOT, 'world', f))) return '/world/' + f;
+  return '';
+}
+
+function stripMissingPosters(html) {
+  // posters come from world/posters/N.webp; until they exist the gradient behind each beat is the placeholder
+  return html.replace(/(<figure class="poster" aria-hidden="true">)<img src="(\/world\/posters\/\d\.webp)"[^>]*>(<\/figure>)/g,
+    (m, a, src, c) => (existsSync(join(ROOT, src)) ? m : a + c));
+}
+
+function buildPage(pg, layout) {
+  const body = stripMissingPosters(render(read(`src/pages/${pg.file}.html`), {
+    pets_grid: petsGrid(), collect_grid: collectGrid(), patch_notes: patchNotesHtml(), faq_list: faqHtml(),
+    play_url: site.playUrl, email: site.email, trailer: trailerBlock(), pet_count: String(pets.length), ai_sentence: site.aiSentence,
+  }));
+  const canonical = site.url + (pg.path === '/404.html' ? '/' : pg.path);
+  const head = [
+    pg.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${canonical}">`,
+    `<meta property="og:type" content="website"><meta property="og:site_name" content="${esc(site.name)}">`,
+    `<meta property="og:title" content="${esc(pg.title)}"><meta property="og:description" content="${esc(pg.desc)}">`,
+    `<meta property="og:url" content="${canonical}"><meta property="og:image" content="${site.url + site.shareImage}">`,
+    '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">',
+    `<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(pg.title)}">`,
+    `<meta name="twitter:description" content="${esc(pg.desc)}"><meta name="twitter:image" content="${site.url + site.shareImage}">`,
+    pg.importmap ? `<script type="importmap">${IMPORTMAP}</script>` : '',
+    pg.ld ? jsonLd() : '',
+  ].filter(Boolean).join('\n');
+  return render(layout, {
+    title: pg.title, description: pg.desc, head, nav: navHtml(pg.nav), footer: footerHtml(), content: body,
+    body_class: pg.home ? 'home' : 'inner', play_url: site.playUrl, body_attrs: pg.home && worldEntry() ? ` data-world="${worldEntry()}"` : '',
+    main_script: pg.home ? '<script type="module" src="/js/main.js"></script>' : '<script type="module" src="/js/page.js"></script>',
+  });
+}
+
+// ---------------------------------------------------------------- assets
+function minifyCss(css) {
+  return css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ').replace(/\s*([{};,>])\s*/g, '$1').replace(/;}/g, '}').replace(/:\s+/g, ':').trim();
+}
+
+function walk(dir) {
+  const out = [];
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n);
+    statSync(p).isDirectory() ? out.push(...walk(p)) : out.push(p);
+  }
+  return out;
+}
+
+export function build() {
+  rmSync(DIST, { recursive: true, force: true });
+  mkdirSync(DIST, { recursive: true });
+  const layout = read('src/templates/layout.html');
+
+  for (const pg of PAGES) {
+    const html = buildPage(pg, layout);
+    const out = pg.out ? join(DIST, pg.out) : join(DIST, pg.path, 'index.html');
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, html);
+  }
+
+  // static assets
+  if (existsSync(join(ROOT, 'public'))) cpSync(join(ROOT, 'public'), DIST, { recursive: true });
+  if (existsSync(join(ROOT, 'vendor'))) cpSync(join(ROOT, 'vendor'), join(DIST, 'vendor'), { recursive: true });
+  // world/ is built by another agent: copy it as is (without notes and dev folders) when present
+  const worldSrc = join(ROOT, 'world');
+  if (existsSync(worldSrc)) {
+    cpSync(worldSrc, join(DIST, 'world'), {
+      recursive: true,
+      filter: s => /[\\/]posters[\\/]/.test(s) || !(/[\\/](node_modules|\.git|tools|tests)([\\/]|$)/.test(s) || /\.(md|py|log|mjs|html)$/.test(s) || /[\\/]package\.json$/.test(s)),
+    });
+  }
+  // css + js
+  mkdirSync(join(DIST, 'css'), { recursive: true });
+  writeFileSync(join(DIST, 'css', 'site.css'), minifyCss(read('src/css/site.css')));
+  cpSync(join(ROOT, 'src', 'js'), join(DIST, 'js'), { recursive: true });
+
+  // robots + sitemap
+  const indexable = PAGES.filter(p => !p.noindex);
+  writeFileSync(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site.url}/sitemap.xml\n`);
+  writeFileSync(join(DIST, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    indexable.map(p => `  <url><loc>${site.url}${p.path}</loc></url>`).join('\n') + `\n</urlset>\n`);
+
+  // vercel.json is generated so that the CSP always carries the hash of the import map
+  writeVercelJson();
+  return checkLinks();
+}
+
+export function writeVercelJson() {
+  const csp = [
+    "default-src 'self'", `script-src 'self' '${importMapHash}' 'wasm-unsafe-eval'`, "style-src 'self'",
+    "img-src 'self' data: blob:", "media-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self' data: blob:",
+    "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+  ].join('; ');
+  const cfg = {
+    $schema: 'https://openapi.vercel.sh/vercel.json',
+    outputDirectory: 'dist',
+    cleanUrls: false,
+    trailingSlash: true,
+    headers: [
+      { source: '/(.*)', headers: [
+        { key: 'Content-Security-Policy', value: csp },
+        { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+      ] },
+      { source: '/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
+      { source: '/(.*)/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
+      { source: '/(css|js)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=3600, stale-while-revalidate=86400' }] },
+      { source: '/(img|vendor|world)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      { source: '/(og-image.png|icon.svg|icon-192.png|apple-touch-icon.png)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
+    ],
+  };
+  writeFileSync(join(ROOT, 'vercel.json'), JSON.stringify(cfg, null, 2) + '\n');
+}
+
+// ---------------------------------------------------------------- link checker + weight report
+export function listHtml() { return walk(DIST).filter(f => f.endsWith('.html')); }
+
+export function resolveInternal(href, fromFile) {
+  let u = href.split('#')[0].split('?')[0];
+  if (!u) return null;
+  let rel;
+  if (u.startsWith('/')) rel = u.slice(1);
+  else rel = posix.join(relative(DIST, dirname(fromFile)).split('\\').join('/'), u);
+  const cands = [join(DIST, rel), join(DIST, rel, 'index.html')];
+  return cands.find(c => existsSync(c) && statSync(c).isFile()) || false;
+}
+
+export function checkLinks() {
+  const problems = [];
+  for (const f of listHtml()) {
+    const html = readFileSync(f, 'utf8');
+    for (const m of html.matchAll(/\b(?:href|src)="([^"]+)"/g)) {
+      const u = m[1];
+      if (/^(https?:|mailto:|data:|#)/.test(u)) continue;
+      if (u.startsWith('/world/')) continue; // owned by the world build, may not exist yet
+      if (resolveInternal(u, f) === false) problems.push(`${relative(DIST, f)}: broken ${u}`);
+    }
+    // in-page anchors
+    for (const m of html.matchAll(/\bhref="#([^"]+)"/g)) {
+      if (!new RegExp(`id="${m[1]}"`).test(html)) problems.push(`${relative(DIST, f)}: missing anchor #${m[1]}`);
+    }
+  }
+  return problems;
+}
+
+const gz = buf => gzipSync(buf, { level: 9 }).length;
+
+export function weights() {
+  const rows = [];
+  const css = readFileSync(join(DIST, 'css', 'site.css'));
+  const jsFiles = walk(join(DIST, 'js')).map(f => readFileSync(f));
+  const jsGz = jsFiles.reduce((a, b) => a + gz(b), 0);
+  for (const f of listHtml()) {
+    const html = readFileSync(f);
+    const home = /js\/main\.js/.test(html.toString());
+    const mainJs = home ? jsGz : gz(readFileSync(join(DIST, 'js', 'page.js'))) + gz(readFileSync(join(DIST, 'js', 'nav.js')));
+    rows.push({ page: '/' + relative(DIST, f).split('\\').join('/').replace(/index\.html$/, ''), htmlGz: gz(html), cssGz: gz(css), jsGz: mainJs, totalGz: gz(html) + gz(css) + mainJs });
+  }
+  const imgDir = join(DIST, 'img');
+  const imgBytes = existsSync(imgDir) ? walk(imgDir).reduce((a, f) => a + statSync(f).size, 0) : 0;
+  const worldDir = join(DIST, 'world');
+  const worldBytes = existsSync(worldDir) ? walk(worldDir).reduce((a, f) => a + statSync(f).size, 0) : 0;
+  return { rows, imgBytes, worldBytes, vendorBytes: walk(join(DIST, 'vendor')).reduce((a, f) => a + statSync(f).size, 0) };
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const problems = build();
+  if (problems.length) { console.error('Link problems:\n' + problems.join('\n')); process.exit(1); }
+  const w = weights();
+  console.log('Built', PAGES.length, 'pages into dist/');
+  if (process.argv.includes('--report')) {
+    console.log('page'.padEnd(18), 'html', 'css', 'js', 'total (gzip, bytes)');
+    for (const r of w.rows) console.log(r.page.padEnd(18), String(r.htmlGz).padStart(6), String(r.cssGz).padStart(6), String(r.jsGz).padStart(6), String(r.totalGz).padStart(7));
+    console.log(`images ${(w.imgBytes / 1024).toFixed(0)} KB, vendor three ${(w.vendorBytes / 1024).toFixed(0)} KB (lazy), world ${(w.worldBytes / 1024).toFixed(0)} KB`);
+  }
+}

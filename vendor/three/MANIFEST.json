@@ -1,0 +1,16 @@
+{
+  "three": "0.187.0",
+  "esbuild": "0.28.2",
+  "files": {
+    "three.bundle.min.js": {
+      "sha256": "5d5a267b16594edb5bf4f14ee1e49d85124bcf81251c099f144bf0e4053cf7d4",
+      "bytes": 689277
+    },
+    "entry.generated.js": {
+      "sha256": "9f67486dfb155252cfcfd2fab8ff3a106b795f01a4cb7a00208285e6981a44a7"
+    },
+    "LICENSE": {
+      "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+    }
+  }
+}
