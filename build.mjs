@@ -227,7 +227,7 @@ export function build() {
 export function writeVercelJson() {
   const csp = [
     "default-src 'self'", `script-src 'self' '${importMapHash}' 'wasm-unsafe-eval'`, "style-src 'self'",
-    "img-src 'self' data: blob:", "media-src 'self' data: blob:", "font-src 'self' data:", "connect-src 'self' data: blob:",
+    "img-src 'self' data: blob:", "media-src 'self' data: blob:", "font-src 'self'", "connect-src 'self' data: blob:",
     "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
   ].join('; ');
   const cfg = {
@@ -245,7 +245,7 @@ export function writeVercelJson() {
       { source: '/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
       { source: '/(.*)/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
       { source: '/(css|js)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=3600, stale-while-revalidate=86400' }] },
-      { source: '/(img|vendor|world)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      { source: '/(img|vendor|world|fonts)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
       { source: '/(og-image.png|icon.svg|icon-192.png|apple-touch-icon.png)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
     ],
   };
@@ -298,9 +298,11 @@ export function weights() {
   }
   const imgDir = join(DIST, 'img');
   const imgBytes = existsSync(imgDir) ? walk(imgDir).reduce((a, f) => a + statSync(f).size, 0) : 0;
+  const fontDir = join(DIST, 'fonts');
+  const fontBytes = existsSync(fontDir) ? walk(fontDir).filter(f => f.endsWith('.woff2')).reduce((a, f) => a + statSync(f).size, 0) : 0;
   const worldDir = join(DIST, 'world');
   const worldBytes = existsSync(worldDir) ? walk(worldDir).reduce((a, f) => a + statSync(f).size, 0) : 0;
-  return { rows, imgBytes, worldBytes, vendorBytes: walk(join(DIST, 'vendor')).reduce((a, f) => a + statSync(f).size, 0) };
+  return { rows, imgBytes, fontBytes, worldBytes, vendorBytes: walk(join(DIST, 'vendor')).reduce((a, f) => a + statSync(f).size, 0) };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -311,6 +313,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (process.argv.includes('--report')) {
     console.log('page'.padEnd(18), 'html', 'css', 'js', 'total (gzip, bytes)');
     for (const r of w.rows) console.log(r.page.padEnd(18), String(r.htmlGz).padStart(6), String(r.cssGz).padStart(6), String(r.jsGz).padStart(6), String(r.totalGz).padStart(7));
-    console.log(`images ${(w.imgBytes / 1024).toFixed(0)} KB, vendor three ${(w.vendorBytes / 1024).toFixed(0)} KB (lazy), world ${(w.worldBytes / 1024).toFixed(0)} KB`);
+    console.log(`font ${(w.fontBytes / 1024).toFixed(0)} KB (woff2, preloaded, not in the gzip columns), images ${(w.imgBytes / 1024).toFixed(0)} KB, vendor three ${(w.vendorBytes / 1024).toFixed(0)} KB (lazy), world ${(w.worldBytes / 1024).toFixed(0)} KB`);
   }
 }

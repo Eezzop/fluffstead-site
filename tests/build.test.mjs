@@ -176,6 +176,40 @@ test('contrast: text pairs meet 4.5:1', () => {
   for (const m of css.matchAll(/\.rar-\w+ \{ background: (#[0-9a-f]{6})/g)) assert.ok(ratio(v('ink'), m[1]) >= 4.5, 'rarity chip ' + m[1]);
 });
 
+test('font: Playpen Sans is self-hosted, licensed, preloaded and allowed by the CSP', () => {
+  const woff = join(ROOT, 'public', 'fonts', 'playpen-sans-latin.woff2');
+  assert.ok(existsSync(woff) && statSync(woff).size < 200 * 1024, 'font file present and under 200 KB');
+  assert.match(read(join(ROOT, 'public', 'fonts', 'OFL.txt')), /SIL OPEN FONT LICENSE Version 1\.1/);
+  assert.equal(readFileSync(woff).subarray(0, 4).toString('latin1'), 'wOF2');
+  const css = read(join(ROOT, 'src', 'css', 'site.css'));
+  assert.match(css, /@font-face\s*\{[^}]*"Playpen Sans"[^}]*font-weight:\s*100 800[^}]*font-display:\s*swap/);
+  assert.match(css, /size-adjust:/, 'metric-matched fallback');
+  assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(css), 'no third-party font host');
+  for (const f of htmlFiles()) assert.match(read(f), /<link rel="preload" href="\/fonts\/playpen-sans-latin\.woff2" as="font" type="font\/woff2" crossorigin>/, relative(DIST, f));
+  const cfg = JSON.parse(read(join(ROOT, 'vercel.json')));
+  const csp = cfg.headers[0].headers.find(x => x.key === 'Content-Security-Policy').value;
+  assert.match(csp, /font-src 'self'(;|$)/);
+  assert.ok(existsSync(join(DIST, 'fonts', 'playpen-sans-latin.woff2')) && existsSync(join(DIST, 'fonts', 'OFL.txt')));
+});
+
+test('font weights: thin only for large display text, small text stays sturdy', () => {
+  const css = read(join(ROOT, 'src', 'css', 'site.css'));
+  const w = n => Number(css.match(new RegExp(`--w-${n}:\\s*(\\d+)`))[1]);
+  assert.ok(w('display') >= 100 && w('display') <= 300, 'display weight');
+  assert.ok(w('body') >= 400 && w('ui') >= 500 && w('head') >= 600, 'body/ui/head weights');
+  // no numeric font-weight outside the @font-face ranges: every rule uses the variables
+  const rules = css.replace(/@font-face\s*\{[^}]*\}/g, '');
+  assert.deepEqual([...rules.matchAll(/font-weight:\s*(\d+)\b/g)].map(m => m[1]), [], 'use the --w-* variables, not numbers');
+  // the thin variable is only applied to h1/h2 selectors
+  for (const m of rules.matchAll(/([^{}]+)\{[^}]*font-weight:\s*var\(--w-display\)/g)) {
+    for (const sel of m[1].split(',')) assert.match(sel.trim(), /(^|\s)h[12]$/, 'thin weight on ' + sel.trim());
+  }
+  // every h1/h2 that gets the thin weight is at least 28px at the smallest viewport (clamp minimum)
+  for (const m of css.matchAll(/(^|\n)(h2|h1|\.page-head h1|\.legal h1)\s*\{[^}]*font-size:\s*(?:clamp\()?([\d.]+)rem/g)) assert.ok(parseFloat(m[3]) * 16 >= 28, `${m[2]} min size ${m[3]}rem`);
+  // small text (.8-.95rem) must not use the thin or light weights
+  for (const m of rules.matchAll(/([^{}]+)\{[^}]*font-size:\s*(?:\.[0-9]+rem)[^}]*font-weight:\s*var\(--w-(\w+)\)/g)) assert.ok(['ui', 'head', 'body'].includes(m[2]), m[1]);
+});
+
 test('motion: reduced-motion path exists in CSS and JS', () => {
   assert.match(read(join(ROOT, 'src', 'css', 'site.css')), /prefers-reduced-motion/);
   assert.match(read(join(ROOT, 'src', 'js', 'main.js')), /prefers-reduced-motion: reduce/);

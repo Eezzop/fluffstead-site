@@ -43,7 +43,7 @@ Node 22 or newer. No `npm install` needed (there is nothing to install).
 
 ## Honesty and style rules baked into the tests
 No invented numbers, reviews or player counts; no "coming soon"; no "kids"; no emoji, em dashes or en dashes in visible text; no cookies, analytics or third-party requests (the test fails on any external host or on any e-mail other than support@fluffstead.com).
-The AI-disclosure sentence is in the footer only. Fonts: the game's system rounded stack (no font files; a self-hosted OFL font such as Nunito is an owner decision, see below).
+The AI-disclosure sentence is in the footer only. Fonts: Playpen Sans (SIL OFL, owner's pick), one self-hosted variable file `public/fonts/playpen-sans-latin.woff2` (Latin + French, wght 100-800, about 188 KB) with its `OFL.txt` next to it; preloaded, `font-display: swap`, CSP `font-src 'self'`, a metric-matched Arial fallback so the swap does not shift the layout. Weights are four CSS variables at the top of `site.css`: `--w-display` (100, h1 and large h2 only), `--w-body` (400), `--w-ui` (600), `--w-head` (700). Tests keep the thin weight off small text.
 
 ## Trailer
 `data/site.json` has `trailerUrl` and `trailerPoster` (both `null`). When the owner approves the short trailer, host it and set `trailerUrl`; the home play section then shows a "Watch the trailer" button. Nothing is shown until then.
