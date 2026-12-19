@@ -34,7 +34,8 @@
   },
   {
    "q": "Does this website track me?",
-   "a": "No. No ads, no cookies, no analytics, nothing loaded from other companies."
+   "a": "No. No ads, no cookies, no analytics, nothing loaded from other companies.",
+   "aAnalytics": "Only if you accept: then Google Analytics counts visits. No ads, nothing else from other companies."
   },
   {
    "q": "How do I report a bug or ask something?",

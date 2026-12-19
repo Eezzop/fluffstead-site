@@ -6,6 +6,7 @@ import { join, dirname, extname, relative, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
+import { GA_MEASUREMENT_ID, GA_PLACEHOLDER } from './src/analytics.config.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -20,6 +21,16 @@ const patchNotesData = json('data/patch-notes.json');
 export const patchNotes = patchNotesData.entries;
 export const patchNext = patchNotesData.next;
 export const faq = json('data/faq.json').items;
+
+// ---------------------------------------------------------------- analytics (Google Analytics 4, consent-gated, off while the ID is the placeholder)
+// `--ga-id=G-XXXXXXXXXX` builds a local preview with another ID (and writes a matching vercel.json: rebuild without the flag afterwards).
+export function analyticsState(id = GA_MEASUREMENT_ID) {
+  if (id === GA_PLACEHOLDER) return { enabled: false, id: '' };
+  if (!/^G-[A-Z0-9]{6,12}$/.test(id)) throw new Error('GA_MEASUREMENT_ID must look like G-XXXXXXXXXX: ' + id);
+  return { enabled: true, id };
+}
+const gaArg = process.argv.find(a => a.startsWith('--ga-id='));
+let GA = analyticsState(gaArg ? gaArg.slice(8) : GA_MEASUREMENT_ID);
 
 // ---------------------------------------------------------------- templating
 function render(tpl, vars) {
@@ -105,8 +116,8 @@ function patchNotesHtml() {
   return patchNotes.map(renderEntry).join('\n');
 }
 
-function faqHtml() {
-  return faq.map((f, i) => `<details class="qa"${i === 0 ? ' open' : ''}><summary>${esc(f.q)}</summary><p>${esc(f.a).replace(/support@fluffstead\.com/g, '<a href="mailto:support@fluffstead.com">support@fluffstead.com</a>')}</p></details>`).join('\n');
+function faqHtml(ga) {
+  return faq.map((f, i) => `<details class="qa"${i === 0 ? ' open' : ''}><summary>${esc(f.q)}</summary><p>${esc(ga.enabled && f.aAnalytics ? f.aAnalytics : f.a).replace(/support@fluffstead\.com/g, '<a href="mailto:support@fluffstead.com">support@fluffstead.com</a>')}</p></details>`).join('\n');
 }
 
 function navHtml(currentId) {
@@ -115,8 +126,9 @@ function navHtml(currentId) {
   return `<ul id="site-menu" class="menu-list">${items}</ul>`;
 }
 
-function footerHtml() {
-  const links = nav.footer.filter(i => i.enabled !== false).map(i => `<li><a href="${i.href}">${esc(i.label)}</a></li>`).join('');
+function footerHtml(ga) {
+  const links = nav.footer.filter(i => i.enabled !== false).map(i => `<li><a href="${i.href}">${esc(i.label)}</a></li>`).join('') +
+    (ga.enabled ? '<li><button class="linkbtn" type="button" data-cookie-settings>Cookie settings</button></li>' : '');
   const crew = ['mochi', 'biscuit', 'ember', 'pip', 'quack'].map((id, i) => `<img class="crew c${i}" src="/img/pets/${id}.webp" alt="" width="64" height="64" loading="lazy" decoding="async">`).join('');
   return `<footer class="site-footer">
 <div class="runner" id="runner" aria-hidden="true">
@@ -188,10 +200,21 @@ function stripMissingPosters(html) {
     (m, a, src, c) => (existsSync(join(ROOT, src)) ? m : a + c));
 }
 
-function buildPage(pg, layout) {
+// privacy.html is one template; these pieces switch with the analytics state so the page always says what the site really does
+function privacyVars(ga) {
+  return {
+    privacy_website: read(`src/pages/_privacy-website-${ga.enabled ? 'on' : 'off'}.html`),
+    privacy_game_track: ga.enabled ? '' : ', and the game does not track you',
+    privacy_game_clause: ga.enabled ? 'no advertising or profiling (visit statistics are separate, only if you accept, see "Analytics")' : 'no device identifiers, no analytics, no advertising or profiling',
+    privacy_processors_extra: ga.enabled ? '\n  <li><b>Google Analytics</b> (only if you accept): visit statistics for this website and the game.</li>' : '',
+  };
+}
+
+export function buildPage(pg, layout, ga = GA) {
   const body = stripMissingPosters(render(read(`src/pages/${pg.file}.html`), {
-    pets_grid: petsGrid(), collect_grid: collectGrid(), patch_notes: patchNotesHtml(), patch_next: nextHtml(), faq_list: faqHtml(),
+    pets_grid: petsGrid(), collect_grid: collectGrid(), patch_notes: patchNotesHtml(), patch_next: nextHtml(), faq_list: faqHtml(ga),
     play_url: site.playUrl, email: site.email, trailer: trailerBlock(), pet_count: String(pets.length), ai_sentence: site.aiSentence,
+    ...privacyVars(ga),
   }));
   const canonical = site.url + (pg.path === '/404.html' ? '/' : pg.path);
   const head = [
@@ -206,8 +229,9 @@ function buildPage(pg, layout) {
     pg.ld ? jsonLd() : '',
   ].filter(Boolean).join('\n');
   return render(layout, {
-    sprite: read('src/templates/sprite.html'), title: pg.title, description: pg.desc, head, nav: navHtml(pg.nav), footer: footerHtml(), content: body,
+    sprite: read('src/templates/sprite.html'), title: pg.title, description: pg.desc, head, nav: navHtml(pg.nav), footer: footerHtml(ga), content: body,
     body_class: pg.home ? 'home' : 'inner', play_url: site.playUrl, body_attrs: pg.home && worldEntry() ? ` data-world="${worldEntry()}"` : '',
+    analytics: ga.enabled ? `<script defer src="/js/consent.js" data-ga-id="${ga.id}"></script>` : '',
     main_script: pg.home ? '<script type="module" src="/js/main.js"></script>' : '<script type="module" src="/js/page.js"></script>',
   });
 }
@@ -249,10 +273,10 @@ export function build() {
       filter: s => /[\\/]posters[\\/]/.test(s) || !(/[\\/](node_modules|\.git|tools|tests)([\\/]|$)/.test(s) || /\.(md|py|log|mjs|html)$/.test(s) || /[\\/]package\.json$/.test(s)),
     });
   }
-  // css + js
+  // css + js (consent.js only ships when analytics is on)
   mkdirSync(join(DIST, 'css'), { recursive: true });
   writeFileSync(join(DIST, 'css', 'site.css'), minifyCss(read('src/css/site.css')));
-  cpSync(join(ROOT, 'src', 'js'), join(DIST, 'js'), { recursive: true });
+  cpSync(join(ROOT, 'src', 'js'), join(DIST, 'js'), { recursive: true, filter: s => GA.enabled || !/[\\/]consent\.js$/.test(s) });
 
   // robots + sitemap
   const indexable = PAGES.filter(p => !p.noindex);
@@ -266,12 +290,23 @@ export function build() {
   return checkLinks();
 }
 
-export function writeVercelJson() {
-  const csp = [
-    "default-src 'self'", `script-src 'self' '${importMapHash}' 'wasm-unsafe-eval'`, "style-src 'self'",
-    "img-src 'self' data: blob:", "media-src 'self' data: blob:", "font-src 'self'", "connect-src 'self' data: blob:",
+// The Google hosts below are added to the CSP only while analytics is on (a real GA_MEASUREMENT_ID), and nothing else changes.
+export const GA_CSP = {
+  script: ['https://www.googletagmanager.com'],
+  connect: ['https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://www.googletagmanager.com'],
+  img: ['https://*.google-analytics.com', 'https://*.googletagmanager.com'],
+};
+export function buildCsp(ga = GA) {
+  const add = k => (ga.enabled ? ' ' + GA_CSP[k].join(' ') : '');
+  return [
+    "default-src 'self'", `script-src 'self' '${importMapHash}' 'wasm-unsafe-eval'${add('script')}`, "style-src 'self'",
+    `img-src 'self' data: blob:${add('img')}`, "media-src 'self' data: blob:", "font-src 'self'", `connect-src 'self' data: blob:${add('connect')}`,
     "worker-src 'self' blob:", "object-src 'none'", "base-uri 'self'", "form-action 'self'",
   ].join('; ');
+}
+
+export function writeVercelJson() {
+  const csp = buildCsp();
   const cfg = {
     $schema: 'https://openapi.vercel.sh/vercel.json',
     outputDirectory: 'dist',

@@ -282,6 +282,18 @@ body.inner main { padding-top: var(--header-h); }
 .site-footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 18px; }
 .site-footer ul a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--ink); font-weight: var(--w-ui); }
 .site-footer .ai { color: var(--dim); font-size: .95rem; margin: 0; }
+.site-footer .linkbtn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: var(--w-ui); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.site-footer .linkbtn:hover { color: var(--sage-d); }
+
+/* analytics consent (only exists when analytics is on): a small card at the bottom, two equal buttons, never blocks the page */
+.consent { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; padding: 14px 16px 14px; background: var(--g-card); color: var(--ink); filter: drop-shadow(0 8px 18px rgb(75 64 57 / .28)); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+.consent p { margin: 0 0 10px; font-size: .95rem; line-height: 1.4; }
+.consent p a { display: inline-block; padding: 12px 6px; margin: -12px -6px; color: var(--sage-d); font-weight: var(--w-ui); }
+.consent-btns { display: flex; gap: 10px; }
+.consent .btn { flex: 1 1 0; min-height: 48px; min-width: 44px; padding: 0 12px; }
+@media (min-width: 640px) { .consent { left: 20px; right: auto; margin: 0; bottom: 20px; } }
+@media (prefers-reduced-motion: no-preference) { .consent.fade { animation: consent-in .35s ease-out both; } }
+@keyframes consent-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (min-width: 860px) { .foot-grid { grid-template-columns: 1.2fr 2fr; align-items: start; } .foot-grid .ai { grid-column: 1 / -1; } .runner { height: 190px; } .runner .crew { width: 72px; height: 72px; } .runner .hero { height: 100px; } }
 @media (max-width: 420px) {
   .wrap { padding: 0 14px; }

@@ -1,0 +1,98 @@
+// Consent-gated Google Analytics 4: the only analytics on the site.
+// Until the visitor presses Accept, nothing from Google is loaded and no cookie is set. The choice is kept in localStorage (fs_consent).
+// Shipped (and referenced from the pages) only when a real measurement ID is set in src/analytics.config.mjs.
+const KEY = 'fs_consent';
+const tag = document.querySelector('script[data-ga-id]');
+const ID = tag && tag.dataset.gaId;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let memory = null;
+let loaded = false;
+let banner = null;
+
+const getChoice = () => {
+  try { const v = localStorage.getItem(KEY); return v === 'accepted' || v === 'declined' ? v : null; } catch { return memory; }
+};
+const setChoice = v => { memory = v; try { localStorage.setItem(KEY, v); } catch { /* private mode: asked again next visit */ } };
+
+function gtag() { window.dataLayer.push(arguments); }
+
+// Consent Mode v2: ads are always denied (the site runs no ads); analytics is granted only after Accept.
+function loadAnalytics() {
+  if (loaded) return;
+  loaded = true;
+  window['ga-disable-' + ID] = false;
+  window.dataLayer = window.dataLayer || [];
+  gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' });
+  gtag('consent', 'update', { analytics_storage: 'granted' });
+  gtag('js', new Date());
+  gtag('config', ID, {
+    allow_google_signals: false, allow_ad_personalization_signals: false,
+    cookie_domain: location.hostname, cookie_expires: 34128000, // this host only, 13 months
+  });
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(ID);
+  document.head.append(s);
+}
+
+function clearAnalyticsCookies() {
+  const names = document.cookie.split(';').map(c => c.split('=')[0].trim()).filter(n => n === '_ga' || n.startsWith('_ga_'));
+  const parts = location.hostname.split('.');
+  const domains = [''];
+  for (let i = 0; i < parts.length - 1; i++) { const d = parts.slice(i).join('.'); domains.push(d, '.' + d); }
+  for (const n of names) for (const d of domains) document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : '');
+}
+
+function stopAnalytics() {
+  window['ga-disable-' + ID] = true;
+  if (loaded) gtag('consent', 'update', { analytics_storage: 'denied' });
+  clearAnalyticsCookies();
+}
+
+function closeBanner(returnFocus) {
+  if (!banner) return;
+  banner.remove();
+  banner = null;
+  if (returnFocus) returnFocus.focus();
+}
+
+function choose(value, returnFocus) {
+  setChoice(value);
+  if (value === 'accepted') loadAnalytics(); else stopAnalytics();
+  closeBanner(returnFocus);
+}
+
+function showBanner(opener) {
+  if (banner) return;
+  banner = document.createElement('div');
+  banner.className = 'consent' + (reduced ? '' : ' fade');
+  banner.setAttribute('role', 'region');
+  banner.setAttribute('aria-label', 'Analytics choice');
+  const p = document.createElement('p');
+  p.append('Count visits with Google Analytics? Only if you accept. ');
+  const a = document.createElement('a');
+  a.href = '/privacy/';
+  a.textContent = 'Privacy';
+  p.append(a);
+  const row = document.createElement('div');
+  row.className = 'consent-btns';
+  for (const [label, value] of [['Decline', 'declined'], ['Accept', 'accepted']]) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn';
+    b.textContent = label;
+    b.addEventListener('click', () => choose(value, opener));
+    row.append(b);
+  }
+  banner.append(p, row);
+  const skip = document.querySelector('.skip');
+  if (skip && skip.after) skip.after(banner); else document.body.append(banner); // early in the tab order, drawn fixed at the bottom
+  if (opener) row.firstChild.focus();
+}
+
+if (ID) {
+  const choice = getChoice();
+  if (choice === 'accepted') loadAnalytics();
+  else if (choice === null) showBanner(null);
+  for (const el of document.querySelectorAll('[data-cookie-settings]')) el.addEventListener('click', () => showBanner(el));
+}

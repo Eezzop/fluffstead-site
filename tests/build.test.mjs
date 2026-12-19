@@ -5,8 +5,10 @@ import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import vm from 'node:vm';
 import { safeArea } from '../src/js/story.js';
-import { renderEntry, build, weights, PAGES, site, nav, pets, patchNotes, patchNext, faq, importMapHash } from '../build.mjs';
+import { renderEntry, build, buildPage, buildCsp, analyticsState, GA_CSP, weights, PAGES, site, nav, pets, patchNotes, patchNext, faq, importMapHash } from '../build.mjs';
+import { GA_MEASUREMENT_ID, GA_PLACEHOLDER } from '../src/analytics.config.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -78,7 +80,7 @@ test('data schemas: pets', () => {
 
 test('data schemas: faq, nav, site', () => {
   assert.ok(faq.length >= 8 && faq.length <= 10, 'faq has 8-10 items, has ' + faq.length);
-  for (const f of faq) { assert.ok(f.q.endsWith('?')); assert.ok(f.a.length > 20); assert.ok(f.a.split(/(?<=[.!?])\s+/).length <= 2 && f.a.split(/\s+/).length <= 25, 'FAQ answer is at most 2 short sentences: ' + f.q); }
+  for (const f of faq) for (const a of [f.a, f.aAnalytics].filter(Boolean)) { assert.ok(f.q.endsWith('?')); assert.ok(a.length > 20); assert.ok(a.split(/(?<=[.!?])\s+/).length <= 2 && a.split(/\s+/).length <= 25, 'FAQ answer is at most 2 short sentences: ' + f.q); }
   const ids = nav.primary.map(i => i.id);
   assert.equal(new Set(ids).size, ids.length);
   const community = nav.primary.find(i => i.id === 'community');
@@ -105,7 +107,7 @@ test('no external hosts in HTML attributes, CSS or JS', () => {
   const code = walk(DIST).filter(f => /\.(css|js)$/.test(f) && !/[\\/]vendor[\\/]/.test(f));
   for (const f of code) {
     const urls = [...read(f).matchAll(/https?:\/\/[^\s"'`)\\]+/g)].map(m => m[0]);
-    for (const u of urls) assert.ok(allowedHosts.includes(new URL(u).host), `${relative(DIST, f)} contains ${u}`);
+    for (const u of urls) assert.ok(allowedHosts.includes(new URL(u).host) || (/[\\/]consent\.js$/.test(f) && u.startsWith('https://www.googletagmanager.com/gtag/js')), `${relative(DIST, f)} contains ${u}`);
   }
 });
 
@@ -356,4 +358,225 @@ test('copy diet: card lines <= 12 words, section intros <= 18 words, FAQ <= 2 se
   for (const m of pn.matchAll(/<p class="dev">([\s\S]*?)<\/p>/g)) assert.ok(sentences(m[1]) <= 3, 'devNote at most 3 sentences');
   for (const m of pn.matchAll(/<section class="grp">[\s\S]*?<\/section>/g)) for (const li of m[0].matchAll(/<li>([\s\S]*?)<\/li>/g)) lim('patch bullet', li[1], 14);
   assert.deepEqual(over, [], 'copy too long:\n' + over.join('\n'));
+});
+
+
+// ------------------------------------------------------------------ analytics: one consent-gated GA4 loader, nothing else
+const OFF = analyticsState(GA_PLACEHOLDER), ON = analyticsState('G-TEST123456');
+const layout = read(join(ROOT, 'src', 'templates', 'layout.html'));
+const pageHtml = (pg, ga) => buildPage(pg, layout, ga);
+const privacyPg = PAGES.find(p => p.path === '/privacy/');
+const GOOGLE_HOSTS = /googletagmanager|google-analytics|analytics\.google|gtag|dataLayer|doubleclick|googlesyndication|adsbygoogle|pagead2/i;
+const noAdsenseMeta = html => html.replace(/<meta name="google-adsense-account"[^>]*>/, '');
+
+test('analytics config: one constant, placeholder or a real G- id; malformed ids fail the build', () => {
+  assert.match(GA_MEASUREMENT_ID, /^G-[A-Z0-9]{6,12}$/);
+  assert.equal(GA_PLACEHOLDER, 'G-XXXXXXXXXX');
+  assert.equal(analyticsState(GA_PLACEHOLDER).enabled, false);
+  assert.equal(analyticsState('G-TEST123456').enabled, true);
+  assert.throws(() => analyticsState('UA-12345-1'));
+  assert.throws(() => analyticsState('G-abc'));
+  // the id is written in exactly one source file
+  for (const f of walk(join(ROOT, 'src')).concat(join(ROOT, 'build.mjs'))) if (!/analytics\.config\.mjs$/.test(f) && /\.(m?js|html)$/.test(f)) assert.ok(!/G-[A-Z0-9]{8,}/.test(read(f).replace(/G-XXXXXXXXXX|G-TEST123456/g, '')), 'id literal in ' + f);
+});
+
+test('analytics: with a real ID configured, every built page carries the gated loader and the CSP carries the Google hosts', () => {
+  const cur = analyticsState();
+  assert.equal(cur.enabled, GA_MEASUREMENT_ID !== GA_PLACEHOLDER);
+  if (!cur.enabled) return; // placeholder mode is covered by the next test
+  for (const f of htmlFiles()) {
+    const html = read(f);
+    assert.equal((html.match(new RegExp(`<script defer src="/js/consent\\.js" data-ga-id="${GA_MEASUREMENT_ID}"></script>`, 'g')) || []).length, 1, relative(DIST, f));
+    assert.ok(html.includes('data-cookie-settings'), 'footer link in ' + relative(DIST, f));
+    assert.ok(!/googletagmanager|gtag\(|dataLayer/i.test(noAdsenseMeta(html)), 'GA script not in the HTML of ' + relative(DIST, f));
+  }
+  assert.ok(existsSync(join(DIST, 'js', 'consent.js')));
+  assert.ok(read(join(ROOT, 'vercel.json')).includes('https://www.googletagmanager.com'));
+});
+
+test('analytics placeholder mode (injected value) is a complete no-op: no loader, no hook, no Google host, strict CSP', () => {
+  for (const pg of PAGES) {
+    const html = pageHtml(pg, OFF);
+    assert.ok(!GOOGLE_HOSTS.test(noAdsenseMeta(html)), 'no Google script or hook in ' + pg.path);
+    assert.ok(!/consent\.js|data-ga-id|data-cookie-settings|Cookie settings|fs_consent/.test(html), 'no consent hook in ' + pg.path);
+  }
+  assert.ok(pageHtml(privacyPg, OFF).includes('no cookies, no analytics'));
+  assert.ok(!/https?:/.test(buildCsp(OFF)), 'CSP names no external host while analytics is off');
+});
+
+test('analytics on: the GA script is NOT in any page HTML (only a same-origin loader), no inline script, footer link present', () => {
+  for (const pg of PAGES) {
+    const html = pageHtml(pg, ON);
+    assert.equal((html.match(/<script defer src="\/js\/consent\.js" data-ga-id="G-TEST123456"><\/script>/g) || []).length, 1, 'one loader in ' + pg.path);
+    assert.ok(!/googletagmanager|google-analytics|gtag|dataLayer/i.test(html), 'GA script and commands are not in the HTML of ' + pg.path);
+    const inline = [...html.matchAll(/<script\b([^>]*)>/g)].map(m => m[1]).filter(a => !/\bsrc=/.test(a));
+    for (const a of inline) assert.match(a, /type="(importmap|application\/ld\+json)"/, 'only data scripts are inline in ' + pg.path);
+    assert.equal((html.match(/<button class="linkbtn" type="button" data-cookie-settings>Cookie settings<\/button>/g) || []).length, 1, 'footer link in ' + pg.path);
+  }
+});
+
+test('analytics CSP: exactly the listed Google hosts are added, everything else unchanged', () => {
+  assert.deepEqual(GA_CSP, {
+    script: ['https://www.googletagmanager.com'],
+    connect: ['https://*.google-analytics.com', 'https://*.analytics.google.com', 'https://www.googletagmanager.com'],
+    img: ['https://*.google-analytics.com', 'https://*.googletagmanager.com'],
+  });
+  const csp = buildCsp(ON), off = buildCsp(OFF);
+  let stripped = csp;
+  for (const hosts of Object.values(GA_CSP)) for (const h of hosts) stripped = stripped.replace(' ' + h, '');
+  assert.equal(stripped, off, 'only Google hosts were added');
+  assert.deepEqual([...new Set(csp.match(/https:\/\/[^\s;]+/g))].sort(), ['https://*.analytics.google.com', 'https://*.google-analytics.com', 'https://*.googletagmanager.com', 'https://www.googletagmanager.com']);
+  assert.match(csp, /script-src 'self' 'sha256-[^']+' 'wasm-unsafe-eval' https:\/\/www\.googletagmanager\.com;/);
+  assert.ok(!/unsafe-inline/.test(csp), 'no unsafe-inline');
+  const cfg = JSON.parse(read(join(ROOT, 'vercel.json')));
+  assert.equal(cfg.headers[0].headers.find(x => x.key === 'Content-Security-Policy').value, buildCsp(analyticsState()), 'vercel.json matches the current config');
+});
+
+test('analytics: only the single approved GA4 loader exists; ad SDKs and other trackers stay forbidden', () => {
+  const files = walk(DIST).filter(f => /\.(html|css|js|xml|json)$/.test(f) && !/[\\/](vendor|world)[\\/]/.test(f));
+  for (const f of files) {
+    const t = read(f);
+    assert.ok(!/adsbygoogle|googlesyndication|pagead2|doubleclick|data-ad-client|data-ad-slot/i.test(t), 'no ad SDK in ' + relative(DIST, f));
+    assert.ok(!/hotjar|clarity\.ms|plausible|mixpanel|segment\.(io|com)|connect\.facebook|fbevents|matomo|piwik|fullstory|posthog|amplitude/i.test(t), 'no other analytics in ' + relative(DIST, f));
+    if (!/[\\/]js[\\/]consent\.js$/.test(f)) assert.ok(!/googletagmanager|google-analytics|gtag\(|dataLayer/i.test(noAdsenseMeta(t)), 'GA only in consent.js: ' + relative(DIST, f));
+  }
+  assert.equal(existsSync(join(DIST, 'js', 'consent.js')), analyticsState().enabled, 'consent.js ships only when analytics is on');
+  assert.deepEqual([...new Set(read(join(ROOT, 'src', 'js', 'consent.js')).match(/https?:\/\/[^\s'"`]+/g))], ['https://www.googletagmanager.com/gtag/js?id=']);
+  for (const f of walk(join(ROOT, 'src', 'js')).filter(f => !/consent\.js$/.test(f))) assert.ok(!/googletagmanager|google-analytics|gtag\(|dataLayer/i.test(read(f)), f);
+});
+
+test('privacy text: GA4 only if you accept, what it collects, no ads, retention, provider, how to change it, site and game', () => {
+  const pr = pageHtml(privacyPg, ON);
+  for (const s of ['Google Analytics 4', 'only if you accept', 'approximate location', 'anonymous identifiers', 'cookies', 'No ads', 'we do not sell your data', '14 months', '13 months', 'Provider:</b> Google', 'Cookie settings', 'Privacy tab', 'www.fluffstead.com', 'play.fluffstead.com', 'mailto:support@fluffstead.com', 'There is no advertising on this website']) assert.ok(pr.includes(s), s);
+  assert.ok(!/no cookies, no analytics/.test(pr), 'the "no analytics" claim is gone when analytics is on');
+  assert.ok(!/<a [^>]*href="https?:\/\/(?!www\.fluffstead\.com|play\.fluffstead\.com)/.test(pr));
+  const text = textOf(pr);
+  assert.ok(!/[\u2014\u2013]/.test(text) && !/\p{Extended_Pictographic}/u.test(text));
+  const faqPage = pageHtml(PAGES.find(p => p.path === '/faq/'), ON);
+  assert.ok(faqPage.includes('Only if you accept: then Google Analytics counts visits.') && !faqPage.includes('no analytics, nothing loaded'));
+  assert.equal(/Google Analytics 4/.test(read(join(DIST, 'privacy', 'index.html'))), analyticsState().enabled, 'the built page tells the truth about the current state');
+});
+
+test('privacy text: "Delete your account" (game signpost Account tab or e-mail), what is deleted, local progress stays', () => {
+  for (const ga of [OFF, ON]) {
+    const pr = pageHtml(privacyPg, ga);
+    const sec = pr.match(/<h2 id="delete-account">Delete your account<\/h2>([\s\S]*?)<h2>/)[1];
+    for (const s of ['signpost', 'Account tab', 'Delete my account', 'signed in and online', 'mailto:support@fluffstead.com'.replace('mailto:', ''), 'sign-in', 'cloud save', 'progress on your device stays on your device']) assert.ok(sec.includes(s), s);
+    assert.ok(sec.split(/\s+/).length <= 110, 'short section');
+    assert.ok(pr.includes('Delete my account and data'));
+    assert.ok(!pr.includes('open the mailbox, then "Save my ranch"'), 'old delete path removed');
+  }
+});
+
+// consent.js runs here against a tiny fake browser: nothing loads and nothing is stored before Accept
+function fakeBrowser({ id = 'G-TEST123456', stored = null, cookie = '', storageThrows = false, hostname = 'www.fluffstead.com' } = {}) {
+  const el = tag => ({ tag, children: [], attrs: {}, className: '', listeners: {}, removed: false, append(...n) { this.children.push(...n); }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.listeners[t] = f; }, remove() { this.removed = true; }, focus() { env.focused = this; }, after(n) { env.placed.push(n); }, click() { this.listeners.click && this.listeners.click(); }, get firstChild() { return this.children[0]; } });
+  const store = new Map(stored ? [['fs_consent', stored]] : []);
+  const env = { placed: [], head: [], cookieWrites: [], focused: null, jar: cookie, store };
+  const settings = el('button');
+  const ctx = {
+    document: {
+      querySelector: sel => (sel === 'script[data-ga-id]' ? (id ? { dataset: { gaId: id } } : null) : sel === '.skip' ? el('a') : null),
+      querySelectorAll: sel => (sel === '[data-cookie-settings]' ? [settings] : []),
+      createElement: el, head: { append: n => env.head.push(n) }, body: { append: n => env.placed.push(n) },
+      get cookie() { return env.jar; },
+      set cookie(v) { env.cookieWrites.push(v); if (/expires=Thu, 01 Jan 1970/.test(v)) { const n = v.split('=')[0]; env.jar = env.jar.split(';').map(c => c.trim()).filter(c => c.split('=')[0] !== n).join('; '); } },
+    },
+    location: { hostname }, matchMedia: () => ({ matches: false }), encodeURIComponent,
+    localStorage: { getItem: k => { if (storageThrows) throw new Error('denied'); return store.get(k) ?? null; }, setItem: (k, v) => { if (storageThrows) throw new Error('denied'); store.set(k, v); } },
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(read(join(ROOT, 'src', 'js', 'consent.js')), ctx);
+  const banner = () => env.placed[env.placed.length - 1];
+  const buttons = () => banner().children[1].children;
+  const layer = () => (ctx.dataLayer || []).map(a => JSON.parse(JSON.stringify(Array.from(a))));
+  return { ctx, env, settings, banner, buttons, layer };
+}
+// textContent is set on the fake elements by consent.js, so read it from there
+const label = b => b.textContent;
+
+test('consent.js: before any choice nothing from Google loads, nothing is stored, no cookie is set; banner has two equal buttons', () => {
+  const b = fakeBrowser();
+  assert.equal(b.env.head.length, 0, 'no script appended');
+  assert.equal(b.ctx.dataLayer, undefined, 'no dataLayer');
+  assert.equal(b.env.store.size, 0, 'nothing stored before a choice');
+  assert.deepEqual(b.env.cookieWrites, []);
+  const banner = b.banner();
+  assert.equal(banner.attrs.role, 'region');
+  assert.match(banner.className, /consent/);
+  assert.ok(banner.children[0].children.some(n => n.href === '/privacy/'), 'one line + link to /privacy/');
+  assert.deepEqual(b.buttons().map(label), ['Decline', 'Accept']);
+  assert.equal(new Set(b.buttons().map(x => x.className)).size, 1, 'both buttons share the same style (equal weight)');
+  assert.ok(b.buttons().every(x => x.type === 'button'));
+});
+
+test('consent.js: Accept loads gtag with Consent Mode v2 defaults (ads denied, analytics granted), no signals, no ad personalisation', () => {
+  const b = fakeBrowser();
+  const banner = b.banner();
+  b.buttons()[1].click();
+  assert.equal(b.env.store.get('fs_consent'), 'accepted');
+  assert.equal(b.env.head.length, 1);
+  assert.equal(b.env.head[0].src, 'https://www.googletagmanager.com/gtag/js?id=G-TEST123456');
+  const L = b.layer();
+  assert.deepEqual(L[0], ['consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'denied' }]);
+  assert.deepEqual(L[1], ['consent', 'update', { analytics_storage: 'granted' }]);
+  assert.equal(L[2][0], 'js');
+  assert.deepEqual(L[3].slice(0, 2), ['config', 'G-TEST123456']);
+  assert.equal(L[3][2].allow_google_signals, false);
+  assert.equal(L[3][2].allow_ad_personalization_signals, false);
+  assert.equal(L[3][2].cookie_domain, 'www.fluffstead.com');
+  assert.ok(!/(ad_storage|ad_user_data|ad_personalization)":"granted/.test(JSON.stringify(L)), 'ads are never granted');
+  assert.equal(banner.removed, true, 'banner closes');
+});
+
+test('consent.js: Decline loads nothing; later visits stay silent; an accepted choice loads without asking', () => {
+  const d = fakeBrowser();
+  d.buttons()[0].click();
+  assert.equal(d.env.store.get('fs_consent'), 'declined');
+  assert.equal(d.env.head.length, 0); assert.equal(d.ctx.dataLayer, undefined);
+  const again = fakeBrowser({ stored: 'declined' });
+  assert.equal(again.env.placed.length, 0, 'no banner after a decision'); assert.equal(again.env.head.length, 0);
+  const acc = fakeBrowser({ stored: 'accepted' });
+  assert.equal(acc.env.placed.length, 0, 'no banner after Accept'); assert.equal(acc.env.head.length, 1);
+  const junk = fakeBrowser({ stored: 'maybe' });
+  assert.equal(junk.env.placed.length, 1, 'an unknown stored value counts as no choice'); assert.equal(junk.env.head.length, 0);
+});
+
+test('consent.js: footer "Cookie settings" reopens the choice; declining after accepting stops tracking and removes the _ga cookies', () => {
+  const b = fakeBrowser({ stored: 'accepted', cookie: '_ga=GA1.1.1; _ga_ABC123=GS1.1; theme=sand' });
+  assert.equal(b.env.placed.length, 0);
+  b.settings.click();
+  assert.equal(b.env.placed.length, 1);
+  assert.equal(label(b.env.focused), 'Decline', 'focus moves to the banner when it is opened on purpose');
+  b.settings.click();
+  assert.equal(b.env.placed.length, 1, 'no second banner');
+  b.buttons()[0].click();
+  assert.equal(b.env.store.get('fs_consent'), 'declined');
+  assert.equal(b.ctx['ga-disable-G-TEST123456'], true);
+  assert.deepEqual(b.layer().pop(), ['consent', 'update', { analytics_storage: 'denied' }]);
+  assert.equal(b.env.jar, 'theme=sand', 'only the analytics cookies are removed');
+  assert.equal(b.env.focused, b.settings, 'focus returns to the footer button');
+});
+
+test('consent.js: robust when localStorage is blocked or the id is missing', () => {
+  const b = fakeBrowser({ storageThrows: true });
+  assert.equal(b.env.placed.length, 1);
+  b.buttons()[0].click();
+  assert.equal(b.env.head.length, 0);
+  const none = fakeBrowser({ id: '' });
+  assert.equal(none.env.placed.length, 0); assert.equal(none.env.head.length, 0); assert.equal(none.ctx.dataLayer, undefined);
+});
+
+test('consent banner CSS: touch targets >= 44px, reduced motion respected, above the world and below the skip link, readable colours', () => {
+  const css = read(join(ROOT, 'src', 'css', 'site.css'));
+  assert.match(css, /\.consent \.btn \{[^}]*min-height: 48px/);
+  assert.match(css, /\.consent p a \{[^}]*padding: 12px 6px/);
+  assert.match(css, /\.site-footer \.linkbtn \{[^}]*min-height: 44px/);
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{ \.consent\.fade/);
+  assert.match(css, /\.consent \{[^}]*position: fixed/);
+  const z = Number(css.match(/\.consent \{[^}]*z-index: (\d+)/)[1]);
+  assert.ok(z > 40 && z < 100, 'above header (40), below skip link (100)');
+  assert.ok(ratio('#4b4039', '#fffaf2') >= 4.5 && ratio('#3f6b4a', '#fffaf2') >= 4.5);
+  assert.match(read(join(ROOT, 'src', 'js', 'consent.js')), /prefers-reduced-motion: reduce/);
 });

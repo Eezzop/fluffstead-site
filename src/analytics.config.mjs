@@ -1,0 +1,6 @@
+// The ONLY place the Google Analytics 4 measurement ID of this site lives.
+// While it is the placeholder below, analytics is a complete no-op: no banner, no footer link, no script, no Google host in the CSP.
+// To activate: replace the value with the real ID (G-XXXXXXXXXX shape) and run `npm run check`.
+// (The game at play.fluffstead.com is a separate repo with its own data stream and its own measurement ID.)
+export const GA_PLACEHOLDER = 'G-XXXXXXXXXX';
+export const GA_MEASUREMENT_ID = 'G-B9TSZ49FJS';

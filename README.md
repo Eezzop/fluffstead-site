@@ -62,8 +62,15 @@ republish `.preview-manifest.json` (mode replace) to the same artifact. Limits: 
 Card lines <= 12 words, section intros <= 18 words, FAQ answers <= 2 short sentences, pet cards one short line, devNote <= 3 sentences. privacy/terms are exempt.
 
 ## Honesty and style rules baked into the tests
-No invented numbers, reviews or player counts; no "coming soon"; no "kids"; no emoji, em dashes or en dashes in visible text; no cookies, analytics or third-party requests (the test fails on any external host or on any e-mail other than support@fluffstead.com).
+No invented numbers, reviews or player counts; no "coming soon"; no "kids"; no emoji, em dashes or en dashes in visible text; no ad scripts and no third-party requests except the single consent-gated Google Analytics 4 loader (see Analytics; the test fails on any other external host or on any e-mail other than support@fluffstead.com).
 The AI-disclosure sentence is in the footer only. Fonts: Playpen Sans (SIL OFL, owner's pick), one self-hosted variable file `public/fonts/playpen-sans-latin.woff2` (Latin + French, wght 100-800, about 188 KB) with its `OFL.txt` next to it; preloaded, `font-display: swap`, CSP `font-src 'self'`, a metric-matched Arial fallback so the swap does not shift the layout. Weights are four CSS variables at the top of `site.css`: `--w-display` (100, h1 and large h2 only), `--w-body` (400), `--w-ui` (600), `--w-head` (700). Tests keep the thin weight off small text.
+
+## Analytics (Google Analytics 4, consent-gated)
+* One constant: `GA_MEASUREMENT_ID` in `src/analytics.config.mjs`. While it is the placeholder `G-XXXXXXXXXX` analytics is a complete no-op (no banner, no footer link, no script, no Google host in the CSP).
+* With a real ID the build adds `<script defer src="/js/consent.js" data-ga-id="...">` to every page, the footer "Cookie settings" button, and the Google hosts to the generated CSP (script-src googletagmanager, connect-src google-analytics and analytics.google, img-src google-analytics and googletagmanager). No inline script, no `unsafe-inline`.
+* `src/js/consent.js`: nothing from Google loads and no cookie is set until the visitor presses Accept (choice kept in localStorage `fs_consent`). Then plain gtag.js (no Tag Manager container) with Consent Mode v2: ads denied always, analytics granted after Accept, no Google signals, no ad personalisation. Decline (or changing the choice later) stops measurement and removes the `_ga` cookies.
+* `/privacy/` and the FAQ answer switch with the analytics state. Tests: `tests/build.test.mjs` (placeholder mode via an injected value, CSP hosts, loader absent from the HTML, consent.js run against a fake browser).
+* Local preview with another ID: `node build.mjs --ga-id=G-XXXXXXXXXX` (also rewrites `vercel.json`; rebuild without the flag afterwards).
 
 ## Trailer
 `data/site.json` has `trailerUrl` and `trailerPoster` (both `null`). When the owner approves the short trailer, host it and set `trailerUrl`; the home play section then shows a "Watch the trailer" button. Nothing is shown until then.
