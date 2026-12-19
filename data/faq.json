@@ -6,7 +6,8 @@
   },
   {
    "q": "Where is my save, and can I move it?",
-   "a": "On your device, in your browser storage. The mailbox settings have an export button for a backup."
+   "a": "On your device, in your browser storage. The mailbox settings have an export button for a backup.",
+   "aGameLive": "On your device, in your browser storage. Copy save, in the Settings board under Account, makes a backup."
   },
   {
    "q": "What is the cloud save?",

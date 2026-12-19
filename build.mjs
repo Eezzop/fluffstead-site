@@ -6,7 +6,7 @@ import { join, dirname, extname, relative, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
-import { GA_MEASUREMENT_ID, GA_PLACEHOLDER } from './src/analytics.config.mjs';
+import { GA_MEASUREMENT_ID, GA_PLACEHOLDER, GA_ALLOWED_HOSTS, GAME_ANALYTICS_LIVE } from './src/analytics.config.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const DIST = join(ROOT, 'dist');
@@ -24,13 +24,14 @@ export const faq = json('data/faq.json').items;
 
 // ---------------------------------------------------------------- analytics (Google Analytics 4, consent-gated, off while the ID is the placeholder)
 // `--ga-id=G-XXXXXXXXXX` builds a local preview with another ID (and writes a matching vercel.json: rebuild without the flag afterwards).
-export function analyticsState(id = GA_MEASUREMENT_ID) {
-  if (id === GA_PLACEHOLDER) return { enabled: false, id: '' };
+export function analyticsState(id = GA_MEASUREMENT_ID, gameLive = GAME_ANALYTICS_LIVE, hosts = GA_ALLOWED_HOSTS) {
+  if (id === GA_PLACEHOLDER) return { enabled: false, id: '', gameLive: !!gameLive, hosts: [] };
   if (!/^G-[A-Z0-9]{6,12}$/.test(id)) throw new Error('GA_MEASUREMENT_ID must look like G-XXXXXXXXXX: ' + id);
-  return { enabled: true, id };
+  return { enabled: true, id, gameLive: !!gameLive, hosts };
 }
-const gaArg = process.argv.find(a => a.startsWith('--ga-id='));
-let GA = analyticsState(gaArg ? gaArg.slice(8) : GA_MEASUREMENT_ID);
+// preview-only flags: --ga-id=G-... and --ga-hosts=127.0.0.1 (the loader refuses every other host; see consent.js)
+const arg = n => { const a = process.argv.find(x => x.startsWith(`--${n}=`)); return a ? a.slice(n.length + 3) : null; };
+let GA = analyticsState(arg('ga-id') || GA_MEASUREMENT_ID, GAME_ANALYTICS_LIVE, arg('ga-hosts') ? arg('ga-hosts').split(',') : GA_ALLOWED_HOSTS);
 
 // ---------------------------------------------------------------- templating
 function render(tpl, vars) {
@@ -117,7 +118,7 @@ function patchNotesHtml() {
 }
 
 function faqHtml(ga) {
-  return faq.map((f, i) => `<details class="qa"${i === 0 ? ' open' : ''}><summary>${esc(f.q)}</summary><p>${esc(ga.enabled && f.aAnalytics ? f.aAnalytics : f.a).replace(/support@fluffstead\.com/g, '<a href="mailto:support@fluffstead.com">support@fluffstead.com</a>')}</p></details>`).join('\n');
+  return faq.map((f, i) => `<details class="qa"${i === 0 ? ' open' : ''}><summary>${esc(f.q)}</summary><p>${esc(ga.enabled && f.aAnalytics ? f.aAnalytics : ga.gameLive && f.aGameLive ? f.aGameLive : f.a).replace(/support@fluffstead\.com/g, '<a href="mailto:support@fluffstead.com">support@fluffstead.com</a>')}</p></details>`).join('\n');
 }
 
 function navHtml(currentId) {
@@ -128,7 +129,7 @@ function navHtml(currentId) {
 
 function footerHtml(ga) {
   const links = nav.footer.filter(i => i.enabled !== false).map(i => `<li><a href="${i.href}">${esc(i.label)}</a></li>`).join('') +
-    (ga.enabled ? '<li><button class="linkbtn" type="button" data-cookie-settings>Cookie settings</button></li>' : '');
+    (ga.enabled ? '<li hidden><button class="linkbtn" type="button" data-cookie-settings>Cookie settings</button></li>' : '');
   const crew = ['mochi', 'biscuit', 'ember', 'pip', 'quack'].map((id, i) => `<img class="crew c${i}" src="/img/pets/${id}.webp" alt="" width="64" height="64" loading="lazy" decoding="async">`).join('');
   return `<footer class="site-footer">
 <div class="runner" id="runner" aria-hidden="true">
@@ -202,11 +203,24 @@ function stripMissingPosters(html) {
 
 // privacy.html is one template; these pieces switch with the analytics state so the page always says what the site really does
 function privacyVars(ga) {
+  const on = ga.enabled, game = on && ga.gameLive;
+  const scope = {
+    scope_name: game ? 'website and game' : 'website',
+    scope_sites: game ? 'this website and to the game at play.fluffstead.com' : 'this website',
+    scope_use: game ? 'the website and the game are used' : 'the website is used',
+    scope_extra: game ? '\n  <li><b>In the game:</b> the question appears after your first hatch and 3 pets, or after about 2 minutes of play. Your answer is stored on each device, and the game\'s analytics cookies belong to play.fluffstead.com only, separate from this website\'s.</li>' : '',
+    scope_choice: game
+      ? 'on this website, use "Cookie settings" in the footer. In the game, open the Settings board in the world and its Privacy tab ("Share usage data"). Each place remembers your choice in your browser storage. Choosing Decline stops the measurement at once and removes the analytics cookies of that site.'
+      : 'use "Cookie settings" in the footer. Your choice is remembered in your browser storage. Choosing Decline stops the measurement at once and removes the analytics cookies.',
+  };
   return {
-    privacy_website: read(`src/pages/_privacy-website-${ga.enabled ? 'on' : 'off'}.html`),
-    privacy_game_track: ga.enabled ? '' : ', and the game does not track you',
-    privacy_game_clause: ga.enabled ? 'no advertising or profiling (visit statistics are separate, only if you accept, see "Analytics")' : 'no device identifiers, no analytics, no advertising or profiling',
-    privacy_processors_extra: ga.enabled ? '\n  <li><b>Google Analytics</b> (only if you accept): visit statistics for this website and the game.</li>' : '',
+    privacy_website: on ? render(read('src/pages/_privacy-website-on.html'), scope) : read('src/pages/_privacy-website-off.html'),
+    privacy_game_track: game ? '' : ', and the game does not track you',
+    privacy_game_clause: game ? 'no advertising or profiling (visit statistics are separate, only if you accept, see "Analytics")' : 'no device identifiers, no analytics, no advertising or profiling',
+    privacy_processors_extra: on ? `\n  <li><b>Google Analytics</b> (only if you accept): visit statistics for ${game ? 'this website and the game' : 'this website'}.</li>` : '',
+    privacy_delete: read(`src/pages/_privacy-delete-${ga.gameLive ? 'game' : 'email'}.html`),
+    privacy_export: ga.gameLive ? 'with "Copy save" (Settings board, Account tab, "This device").' : 'with the export button in the mailbox settings.',
+    privacy_signout: ga.gameLive ? 'in the Settings board, Account tab.' : 'in the game, open the mailbox, then "Save my ranch".',
   };
 }
 
@@ -231,7 +245,7 @@ export function buildPage(pg, layout, ga = GA) {
   return render(layout, {
     sprite: read('src/templates/sprite.html'), title: pg.title, description: pg.desc, head, nav: navHtml(pg.nav), footer: footerHtml(ga), content: body,
     body_class: pg.home ? 'home' : 'inner', play_url: site.playUrl, body_attrs: pg.home && worldEntry() ? ` data-world="${worldEntry()}"` : '',
-    analytics: ga.enabled ? `<script defer src="/js/consent.js" data-ga-id="${ga.id}"></script>` : '',
+    analytics: ga.enabled ? `<script defer src="/js/consent.js" data-ga-id="${ga.id}" data-ga-hosts="${ga.hosts.join(',')}"></script>` : '',
     main_script: pg.home ? '<script type="module" src="/js/main.js"></script>' : '<script type="module" src="/js/page.js"></script>',
   });
 }
@@ -251,8 +265,9 @@ function walk(dir) {
 }
 
 export function build() {
-  rmSync(DIST, { recursive: true, force: true });
+  // empty dist/ instead of removing the folder itself: on Windows another process (a preview server, a shell) may hold the folder open
   mkdirSync(DIST, { recursive: true });
+  for (const n of readdirSync(DIST)) rmSync(join(DIST, n), { recursive: true, force: true });
   const layout = read('src/templates/layout.html');
 
   for (const pg of PAGES) {

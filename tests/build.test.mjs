@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { safeArea } from '../src/js/story.js';
 import { renderEntry, build, buildPage, buildCsp, analyticsState, GA_CSP, weights, PAGES, site, nav, pets, patchNotes, patchNext, faq, importMapHash } from '../build.mjs';
-import { GA_MEASUREMENT_ID, GA_PLACEHOLDER } from '../src/analytics.config.mjs';
+import { GA_MEASUREMENT_ID, GA_PLACEHOLDER, GA_ALLOWED_HOSTS, GAME_ANALYTICS_LIVE } from '../src/analytics.config.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -80,7 +80,7 @@ test('data schemas: pets', () => {
 
 test('data schemas: faq, nav, site', () => {
   assert.ok(faq.length >= 8 && faq.length <= 10, 'faq has 8-10 items, has ' + faq.length);
-  for (const f of faq) for (const a of [f.a, f.aAnalytics].filter(Boolean)) { assert.ok(f.q.endsWith('?')); assert.ok(a.length > 20); assert.ok(a.split(/(?<=[.!?])\s+/).length <= 2 && a.split(/\s+/).length <= 25, 'FAQ answer is at most 2 short sentences: ' + f.q); }
+  for (const f of faq) for (const a of [f.a, f.aAnalytics, f.aGameLive].filter(Boolean)) { assert.ok(f.q.endsWith('?')); assert.ok(a.length > 20); assert.ok(a.split(/(?<=[.!?])\s+/).length <= 2 && a.split(/\s+/).length <= 25, 'FAQ answer is at most 2 short sentences: ' + f.q); }
   const ids = nav.primary.map(i => i.id);
   assert.equal(new Set(ids).size, ids.length);
   const community = nav.primary.find(i => i.id === 'community');
@@ -362,7 +362,8 @@ test('copy diet: card lines <= 12 words, section intros <= 18 words, FAQ <= 2 se
 
 
 // ------------------------------------------------------------------ analytics: one consent-gated GA4 loader, nothing else
-const OFF = analyticsState(GA_PLACEHOLDER), ON = analyticsState('G-TEST123456');
+const HOST = 'www.fluffstead.com';
+const OFF = analyticsState(GA_PLACEHOLDER, false), ON = analyticsState('G-TEST123456', false), ON_GAME = analyticsState('G-TEST123456', true);
 const layout = read(join(ROOT, 'src', 'templates', 'layout.html'));
 const pageHtml = (pg, ga) => buildPage(pg, layout, ga);
 const privacyPg = PAGES.find(p => p.path === '/privacy/');
@@ -386,7 +387,7 @@ test('analytics: with a real ID configured, every built page carries the gated l
   if (!cur.enabled) return; // placeholder mode is covered by the next test
   for (const f of htmlFiles()) {
     const html = read(f);
-    assert.equal((html.match(new RegExp(`<script defer src="/js/consent\\.js" data-ga-id="${GA_MEASUREMENT_ID}"></script>`, 'g')) || []).length, 1, relative(DIST, f));
+    assert.equal((html.match(new RegExp(`<script defer src="/js/consent\\.js" data-ga-id="${GA_MEASUREMENT_ID}" data-ga-hosts="www\\.fluffstead\\.com"></script>`, 'g')) || []).length, 1, relative(DIST, f));
     assert.ok(html.includes('data-cookie-settings'), 'footer link in ' + relative(DIST, f));
     assert.ok(!/googletagmanager|gtag\(|dataLayer/i.test(noAdsenseMeta(html)), 'GA script not in the HTML of ' + relative(DIST, f));
   }
@@ -407,11 +408,11 @@ test('analytics placeholder mode (injected value) is a complete no-op: no loader
 test('analytics on: the GA script is NOT in any page HTML (only a same-origin loader), no inline script, footer link present', () => {
   for (const pg of PAGES) {
     const html = pageHtml(pg, ON);
-    assert.equal((html.match(/<script defer src="\/js\/consent\.js" data-ga-id="G-TEST123456"><\/script>/g) || []).length, 1, 'one loader in ' + pg.path);
+    assert.equal((html.match(/<script defer src="\/js\/consent\.js" data-ga-id="G-TEST123456" data-ga-hosts="www\.fluffstead\.com"><\/script>/g) || []).length, 1, 'one loader in ' + pg.path);
     assert.ok(!/googletagmanager|google-analytics|gtag|dataLayer/i.test(html), 'GA script and commands are not in the HTML of ' + pg.path);
     const inline = [...html.matchAll(/<script\b([^>]*)>/g)].map(m => m[1]).filter(a => !/\bsrc=/.test(a));
     for (const a of inline) assert.match(a, /type="(importmap|application\/ld\+json)"/, 'only data scripts are inline in ' + pg.path);
-    assert.equal((html.match(/<button class="linkbtn" type="button" data-cookie-settings>Cookie settings<\/button>/g) || []).length, 1, 'footer link in ' + pg.path);
+    assert.equal((html.match(/<li hidden><button class="linkbtn" type="button" data-cookie-settings>Cookie settings<\/button><\/li>/g) || []).length, 1, 'footer link in ' + pg.path);
   }
 });
 
@@ -445,38 +446,86 @@ test('analytics: only the single approved GA4 loader exists; ad SDKs and other t
   for (const f of walk(join(ROOT, 'src', 'js')).filter(f => !/consent\.js$/.test(f))) assert.ok(!/googletagmanager|google-analytics|gtag\(|dataLayer/i.test(read(f)), f);
 });
 
-test('privacy text: GA4 only if you accept, what it collects, no ads, retention, provider, how to change it, site and game', () => {
-  const pr = pageHtml(privacyPg, ON);
-  for (const s of ['Google Analytics 4', 'only if you accept', 'approximate location', 'pseudonymous identifiers', 'not anonymous', 'audience measurement', 'which pages or features', 'improving them', 'cookies', 'No ads', 'we do not sell your data', '14 months', '13 months', 'Provider:</b> Google', 'Cookie settings', 'Privacy tab', 'www.fluffstead.com', 'play.fluffstead.com', 'mailto:support@fluffstead.com', 'There is no advertising on this website']) assert.ok(pr.includes(s), s);
+test('privacy text, game live: GA4 only if you accept, what it collects, purposes, no ads, retention, provider, footer link and game Privacy tab, site and game', () => {
+  const pr = pageHtml(privacyPg, ON_GAME);
+  for (const s of ['Google Analytics 4', 'only if you accept', 'approximate location', 'pseudonymous identifiers', 'not anonymous', 'audience measurement', 'which pages or features', 'improving them', 'cookies', 'No ads', 'we do not sell your data', '14 months', '13 months', 'Provider:</b> Google', 'Cookie settings', 'Settings board in the world and its Privacy tab', 'Share usage data', 'after your first hatch and 3 pets', 'about 2 minutes', 'stored on each device', 'play.fluffstead.com only', 'Copy save', 'This device', 'Analytics (website and game)', 'to the game at play.fluffstead.com', 'visit statistics for this website and the game', 'www.fluffstead.com', 'mailto:support@fluffstead.com', 'There is no advertising on this website']) assert.ok(pr.includes(s), s);
   assert.ok(!/no cookies, no analytics/.test(pr), 'the "no analytics" claim is gone when analytics is on');
   assert.ok(!/<a [^>]*href="https?:\/\/(?!www\.fluffstead\.com|play\.fluffstead\.com)/.test(pr));
   const text = textOf(pr);
   assert.ok(!/[\u2014\u2013]/.test(text) && !/\p{Extended_Pictographic}/u.test(text));
-  const faqPage = pageHtml(PAGES.find(p => p.path === '/faq/'), ON);
-  assert.ok(faqPage.includes('Only if you accept: then Google Analytics counts visits.') && !faqPage.includes('no analytics, nothing loaded'));
-  assert.equal(/Google Analytics 4/.test(read(join(DIST, 'privacy', 'index.html'))), analyticsState().enabled, 'the built page tells the truth about the current state');
+  assert.ok(!/anonymous (identifiers|usage|data)/i.test(pr), 'GA data is pseudonymous, never called anonymous');
 });
 
-test('privacy text: "Delete your account" (game signpost Account tab or e-mail), what is deleted, local progress stays', () => {
+test('privacy text, game NOT live: analytics covers the website only; no game Privacy tab, no signpost', () => {
+  const pr = pageHtml(privacyPg, ON);
+  for (const s of ['Google Analytics 4', 'only if you accept', 'Analytics (website)', 'count visits to this website.', 'the website is used', 'Cookie settings', 'audience measurement', 'pseudonymous identifiers', '14 months', 'visit statistics for this website.', 'and the game does not track you', 'export button in the mailbox settings']) assert.ok(pr.includes(s), s);
+  for (const s of ['Privacy tab', 'Settings board', 'Share usage data', 'Copy save', 'signpost', 'Account tab', 'Analytics (website and game)', 'to the game at play.fluffstead.com', 'the website and the game are used', 'the settings panel']) assert.ok(!pr.includes(s), 'must not claim: ' + s);
+});
+
+test('privacy text: "Delete your account" follows GAME_ANALYTICS_LIVE (game signpost Account tab when live, e-mail only otherwise)', () => {
+  assert.equal(typeof GAME_ANALYTICS_LIVE, 'boolean');
+  const section = pr => pr.match(/<h2 id="delete-account">Delete your account<\/h2>([\s\S]*?)<h2>/)[1];
   for (const ga of [OFF, ON]) {
-    const pr = pageHtml(privacyPg, ga);
-    const sec = pr.match(/<h2 id="delete-account">Delete your account<\/h2>([\s\S]*?)<h2>/)[1];
-    for (const s of ['signpost', 'Account tab', 'Delete my account', 'signed in and online', 'mailto:support@fluffstead.com'.replace('mailto:', ''), 'sign-in', 'cloud save', 'progress on your device stays on your device']) assert.ok(sec.includes(s), s);
+    const pr = pageHtml(privacyPg, ga), sec = section(pr);
+    assert.ok(sec.includes('To delete your account and cloud save, e-mail support@fluffstead.com from the address you signed in with.'.replace('To delete', 'to delete')), 'e-mail sentence');
+    for (const s of ['sign-in identity', 'cloud save', 'progress on your device stays on your device']) assert.ok(sec.includes(s), s);
+    for (const s of ['signpost', 'Settings board', 'Account tab', 'settings panel']) assert.ok(!pr.includes(s), 'no in-game claim while the game is not live: ' + s);
+    assert.ok(pr.includes('Delete my account and data') && pr.includes('open the mailbox, then "Save my ranch"'));
+  }
+  for (const ga of [analyticsState(GA_PLACEHOLDER, true), ON_GAME]) {
+    const pr = pageHtml(privacyPg, ga), sec = section(pr);
+    for (const s of ['Settings board', 'Account tab', 'Delete my account', 'press and hold', 'signed in and online', 'e-mail', 'cloud save', 'Also delete my ranch on this device', 'progress on your device stays on your device']) assert.ok(sec.includes(s), s);
+    assert.ok(!/signpost|mailbox/.test(pr), 'no signpost or mailbox wording in the game-live variant');
     assert.ok(sec.split(/\s+/).length <= 110, 'short section');
-    assert.ok(pr.includes('Delete my account and data'));
     assert.ok(!pr.includes('open the mailbox, then "Save my ranch"'), 'old delete path removed');
   }
 });
 
+test('privacy and FAQ in the built dist match the current config', () => {
+  const live = read(join(DIST, 'privacy', 'index.html')), cur = analyticsState();
+  assert.equal(/Google Analytics 4/.test(live), cur.enabled);
+  assert.equal(/Privacy tab/.test(live), cur.enabled && cur.gameLive);
+  assert.equal(/Settings board/.test(live), cur.gameLive);
+  const faqPage = pageHtml(PAGES.find(p => p.path === '/faq/'), ON);
+  assert.ok(faqPage.includes('Only if you accept: then Google Analytics counts visits.') && !faqPage.includes('no analytics, nothing loaded') && !/game/i.test(faq.find(f => f.aAnalytics).aAnalytics), 'FAQ analytics answer is about the website only');
+});
+
+test('FAQ backup answer follows GAME_ANALYTICS_LIVE: Settings board when live, old mailbox wording until then', () => {
+  const faqPg = PAGES.find(p => p.path === '/faq/');
+  const liveHtml = pageHtml(faqPg, ON_GAME), interim = pageHtml(faqPg, ON);
+  assert.ok(liveHtml.includes('Copy save, in the Settings board under Account, makes a backup.') && !liveHtml.includes('mailbox settings'));
+  assert.ok(interim.includes('The mailbox settings have an export button for a backup.') && !interim.includes('Settings board'));
+});
+
+test('hostname guard: only the production host measures; localhost, 127.0.0.1 and *.vercel.app previews do nothing', () => {
+  assert.deepEqual(GA_ALLOWED_HOSTS, [new URL(site.url).hostname]);
+  for (const h of ['localhost', '127.0.0.1', '[::1]', 'fluffstead-site.vercel.app', 'fluffstead-site-git-x-team.vercel.app', 'fluffstead.com', 'play.fluffstead.com', 'evil.example']) {
+    for (const stored of [null, 'accepted']) {
+      const b = fakeBrowser({ hostname: h, stored });
+      assert.equal(b.env.placed.length, 0, 'no banner on ' + h);
+      assert.equal(b.env.head.length, 0, 'no script on ' + h);
+      assert.equal(b.ctx.dataLayer, undefined, 'no dataLayer on ' + h);
+      assert.equal(b.settings.parentElement.hidden, true, 'footer button stays hidden on ' + h);
+      assert.deepEqual(b.env.cookieWrites, []);
+    }
+  }
+  const prod = fakeBrowser({ hostname: 'www.fluffstead.com' });
+  assert.equal(prod.env.placed.length, 1); assert.equal(prod.settings.parentElement.hidden, false, 'footer button shows on the production host');
+  assert.equal(fakeBrowser({ hostname: '127.0.0.1', hosts: '127.0.0.1' }).env.placed.length, 1, 'the allowed list is injectable (preview builds)');
+  assert.equal(fakeBrowser({ hosts: '' }).env.placed.length, 0, 'no host list means no-op');
+  assert.match(read(join(ROOT, 'src', 'js', 'consent.js')), /HOSTS\.includes\(location\.hostname\)/);
+});
+
 // consent.js runs here against a tiny fake browser: nothing loads and nothing is stored before Accept
-function fakeBrowser({ id = 'G-TEST123456', stored = null, cookie = '', storageThrows = false, hostname = 'www.fluffstead.com' } = {}) {
+function fakeBrowser({ id = 'G-TEST123456', stored = null, cookie = '', storageThrows = false, hostname = 'www.fluffstead.com', hosts = 'www.fluffstead.com' } = {}) {
   const el = tag => ({ tag, children: [], attrs: {}, className: '', listeners: {}, removed: false, append(...n) { this.children.push(...n); }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.listeners[t] = f; }, remove() { this.removed = true; }, focus() { env.focused = this; }, after(n) { env.placed.push(n); }, click() { this.listeners.click && this.listeners.click(); }, get firstChild() { return this.children[0]; } });
   const store = new Map(stored ? [['fs_consent', stored]] : []);
   const env = { placed: [], head: [], cookieWrites: [], focused: null, jar: cookie, store };
   const settings = el('button');
+  settings.parentElement = { hidden: true };
   const ctx = {
     document: {
-      querySelector: sel => (sel === 'script[data-ga-id]' ? (id ? { dataset: { gaId: id } } : null) : sel === '.skip' ? el('a') : null),
+      querySelector: sel => (sel === 'script[data-ga-id]' ? (id ? { dataset: { gaId: id, gaHosts: hosts } } : null) : sel === '.skip' ? el('a') : null),
       querySelectorAll: sel => (sel === '[data-cookie-settings]' ? [settings] : []),
       createElement: el, head: { append: n => env.head.push(n) }, body: { append: n => env.placed.push(n) },
       get cookie() { return env.jar; },

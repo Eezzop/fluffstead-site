@@ -70,7 +70,9 @@ The AI-disclosure sentence is in the footer only. Fonts: Playpen Sans (SIL OFL, 
 * With a real ID the build adds `<script defer src="/js/consent.js" data-ga-id="...">` to every page, the footer "Cookie settings" button, and the Google hosts to the generated CSP (script-src googletagmanager, connect-src google-analytics and analytics.google, img-src google-analytics and googletagmanager). No inline script, no `unsafe-inline`.
 * `src/js/consent.js`: nothing from Google loads and no cookie is set until the visitor presses Accept (choice kept in localStorage `fs_consent`). Then plain gtag.js (no Tag Manager container) with Consent Mode v2: ads denied always, analytics granted after Accept, no Google signals, no ad personalisation. Decline (or changing the choice later) stops measurement and removes the `_ga` cookies.
 * `/privacy/` and the FAQ answer switch with the analytics state. Tests: `tests/build.test.mjs` (placeholder mode via an injected value, CSP hosts, loader absent from the HTML, consent.js run against a fake browser).
-* Local preview with another ID: `node build.mjs --ga-id=G-XXXXXXXXXX` (also rewrites `vercel.json`; rebuild without the flag afterwards).
+* Only the production host measures: the loader reads `data-ga-hosts` (from `GA_ALLOWED_HOSTS`) and does nothing on localhost, 127.0.0.1 or `*.vercel.app` (no banner, no script, footer button stays hidden).
+* `GAME_ANALYTICS_LIVE` (same config file) switches the game-specific text on `/privacy/` and in the FAQ: false = website only and deletion by e-mail; true = also the game's Settings board wording. Flip it only when the game really ships those features.
+* Local preview with another ID: `node build.mjs --ga-id=G-XXXXXXXXXX --ga-hosts=127.0.0.1` (also rewrites `vercel.json`; rebuild without the flags afterwards).
 
 ## Trailer
 `data/site.json` has `trailerUrl` and `trailerPoster` (both `null`). When the owner approves the short trailer, host it and set `trailerUrl`; the home play section then shows a "Watch the trailer" button. Nothing is shown until then.

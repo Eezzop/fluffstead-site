@@ -4,6 +4,8 @@
 const KEY = 'fs_consent';
 const tag = document.querySelector('script[data-ga-id]');
 const ID = tag && tag.dataset.gaId;
+// Only the production host may measure: localhost, 127.0.0.1 and *.vercel.app previews do nothing (no banner, no script, no footer button).
+const HOSTS = ((tag && tag.dataset.gaHosts) || '').split(',').filter(Boolean);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let memory = null;
 let loaded = false;
@@ -96,9 +98,12 @@ function showBanner(opener) {
   if (opener) row.firstChild.focus();
 }
 
-if (ID) {
+if (ID && HOSTS.includes(location.hostname)) {
   const choice = getChoice();
   if (choice === 'accepted') loadAnalytics();
   else if (choice === null) showBanner(null);
-  for (const el of document.querySelectorAll('[data-cookie-settings]')) el.addEventListener('click', () => showBanner(el));
+  for (const el of document.querySelectorAll('[data-cookie-settings]')) {
+    if (el.parentElement) el.parentElement.hidden = false;
+    el.addEventListener('click', () => showBanner(el));
+  }
 }
