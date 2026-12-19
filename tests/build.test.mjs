@@ -30,6 +30,45 @@ test('every page is built and the sitemap lists all indexable pages', () => {
   assert.match(read(join(DIST, 'robots.txt')), /Sitemap: https:\/\/www\.fluffstead\.com\/sitemap\.xml/);
 });
 
+test('llms.txt: llmstxt.org shape, absolute links to real pages, pets from data, no e-mail but support, no analytics words; robots.txt stays open', () => {
+  const f = join(DIST, 'llms.txt');
+  assert.ok(existsSync(f), 'dist/llms.txt');
+  const txt = read(f);
+  assert.ok(txt.startsWith('# '), 'starts with the H1');
+  assert.equal((txt.match(/^# /gm) || []).length, 1, 'exactly one H1');
+  assert.ok(txt.startsWith('# ' + site.name + '\n'));
+  assert.match(txt, /^> .+/m, 'blockquote summary');
+  assert.ok(txt.includes('> ' + site.description));
+  assert.ok(txt.includes(site.aiSentence), 'AI-assisted sentence, verbatim from data/site.json');
+  for (const h of ['Game', 'Pets', 'Help', 'Legal', 'Optional']) assert.ok(txt.includes(`\n## ${h}\n`), 'section ' + h);
+  const urls = [...txt.matchAll(/\]\(([^)]*)\)/g)].map(m => m[1]);
+  assert.ok(urls.length >= 8);
+  for (const u of urls) {
+    assert.ok(u.startsWith('https://www.fluffstead.com') || u.startsWith('https://play.fluffstead.com'), 'absolute fluffstead URL: ' + u);
+    if (u.startsWith(site.url)) {
+      const path = u.slice(site.url.length);
+      assert.ok(path === '/sitemap.xml' ? existsSync(join(DIST, 'sitemap.xml')) : PAGES.some(p => p.path === path && !p.noindex && existsSync(p.out ? join(DIST, p.out) : join(DIST, p.path, 'index.html'))), 'built page: ' + u);
+    }
+  }
+  assert.ok(urls.includes(site.playUrl) && urls.includes(site.url + '/pets/') && urls.includes(site.url + '/sitemap.xml'));
+  for (const m of txt.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g)) assert.equal(m[0], 'support@fluffstead.com');
+  assert.ok(txt.includes('support@fluffstead.com'));
+  const petLine = txt.split('\n').find(l => l.startsWith('- [All '));
+  assert.ok(petLine.includes(`All ${pets.length} species`), 'species count from data');
+  const names = petLine.split('): ')[1].split(', ');
+  assert.deepEqual(names, pets.map(p => p.name), 'every species, in data order');
+  assert.ok(!/google|analytics|\bads?\b|advert/i.test(txt), 'no analytics or ad wording');
+  assert.ok(!read(join(DIST, 'sitemap.xml')).includes('llms.txt'), 'llms.txt is not a page: not in the sitemap');
+  const robots = read(join(DIST, 'robots.txt'));
+  assert.match(robots, /^User-agent: \*$/m);
+  assert.match(robots, /^Allow: \/$/m);
+  assert.ok(!/Disallow/i.test(robots), 'robots.txt stays open to every crawler');
+  assert.match(robots, /^Sitemap: https:\/\/www\.fluffstead\.com\/sitemap\.xml$/m);
+  const cfg = JSON.parse(read(join(ROOT, 'vercel.json')));
+  const lh = cfg.headers.find(x => x.source === '/llms.txt');
+  assert.ok(lh && lh.headers.some(x => x.key === 'Content-Type' && x.value === 'text/plain; charset=utf-8'), 'llms.txt served as UTF-8 plain text');
+});
+
 test('data schemas: patch notes (devNote + groups, no empty categories)', () => {
   assert.equal(patchNotes.length, 1, 'one launch entry: "first publication"');
   assert.equal(patchNotes[0].title, 'First publication');

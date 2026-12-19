@@ -264,6 +264,37 @@ function walk(dir) {
   return out;
 }
 
+// llms.txt (llmstxt.org convention): generated from data/ and PAGES so it never drifts from the site. Not a page, so not in the sitemap.
+export function buildLlmsTxt() {
+  const abs = path => {
+    if (!PAGES.some(p => p.path === path && !p.noindex)) throw new Error('llms.txt links to a page that is not built: ' + path);
+    return site.url + path;
+  };
+  const latest = patchNotes[0];
+  const lines = [
+    `# ${site.name}`, '',
+    `> ${site.description}`, '',
+    site.tagline, '',
+    site.aiSentence, '',
+    '## Game', '',
+    `- [Play ${site.name}](${site.playUrl}): the game itself, free in your browser`,
+    `- [${site.name} website](${abs('/')}): about the game`, '',
+    '## Pets', '',
+    `- [All ${pets.length} species](${abs('/pets/')}): ${pets.map(p => p.name).join(', ')}`, '',
+    '## Help', '',
+    `- [How to play](${abs('/how-to-play/')}): short tips for your first days on the ranch`,
+    `- [FAQ](${abs('/faq/')}): common questions answered plainly`,
+    `- [Patch notes](${abs('/patch-notes/')}): what changed, newest first. Latest: ${latest.title} (${latest.date})`, '',
+    '## Legal', '',
+    `- [Privacy](${abs('/privacy/')}): what the game and this website do and do not collect`,
+    `- [Terms of use](${abs('/terms/')}): plain-language terms`,
+    `- Contact: ${site.email}`, '',
+    '## Optional', '',
+    `- [Sitemap](${site.url}/sitemap.xml): every page of this website`, '',
+  ];
+  return lines.join('\n');
+}
+
 export function build() {
   // empty dist/ instead of removing the folder itself: on Windows another process (a preview server, a shell) may hold the folder open
   mkdirSync(DIST, { recursive: true });
@@ -296,6 +327,7 @@ export function build() {
   // robots + sitemap
   const indexable = PAGES.filter(p => !p.noindex);
   writeFileSync(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site.url}/sitemap.xml\n`);
+  writeFileSync(join(DIST, 'llms.txt'), buildLlmsTxt());
   writeFileSync(join(DIST, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
     indexable.map(p => `  <url><loc>${site.url}${p.path}</loc></url>`).join('\n') + `\n</urlset>\n`);
@@ -339,6 +371,7 @@ export function writeVercelJson() {
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
       ] },
+      { source: '/llms.txt', headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }] },
       { source: '/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
       { source: '/(.*)/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
       { source: '/(css|js)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=3600, stale-while-revalidate=86400' }] },
