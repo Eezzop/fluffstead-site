@@ -65,6 +65,9 @@ export function createWorld(canvas, opts = {}){
   const sparkles = new Sparkles(64); scene.add(sparkles.mesh);
   const egg = new Egg(); egg.group.position.set(EGG[0], .16, EGG[1]); scene.add(egg.group);
   const pools = buildDiscs(16, '#ffcf87', true); scene.add(pools);
+  // closing scene: the two meadow lantern pools spread wider and brighter over the plaza (the vendored three.js has no point lights;
+  // the warm rim on the pets comes from FOOTER_TOD's fill light, which shines from behind the lanterns)
+  const POOL = new THREE.Matrix4(), POOL_S = new THREE.Vector3(), POOL_Q = new THREE.Quaternion(), POOL_P = new THREE.Vector3();
   const blobs = buildDiscs(40, '#2c3a2a', false); scene.add(blobs);
   const flies = new Fireflies(Q.fireflies, {x0: -5, x1: 5, z0: -12, z1: 5, groundAt: heightAt}); scene.add(flies.mesh);
   const bld = [];       // {obj, a (appear s), x, z, popped}
@@ -155,7 +158,10 @@ export function createWorld(canvas, opts = {}){
     sky.sun.scale.setScalar(L.night > .5 ? .55 : 1);
     GLOW_MAT.color.copy(glass).lerp(warm, L.glow);
     for(const m of models.emissive) m.emissiveIntensity = L.glow * 1.5;
-    pools.material.opacity = L.glow * .5;
+    pools.material.opacity = L.glow * (look ? .8 : .5); pools.material.color.set(look ? '#ffb070' : '#ffcf87');
+    // the two meadow lantern pools spread wider over the plaza in the closing scene
+    for(let i = 0; i < 2 && i < pools.count; i++){ pools.getMatrixAt(i, POOL); POOL.decompose(POOL_P, POOL_Q, POOL_S); const s = look ? 3.6 : 2.6; POOL.compose(POOL_P, POOL_Q, POOL_S.set(s, 1, s)); pools.setMatrixAt(i, POOL); }
+    pools.instanceMatrix.needsUpdate = true;
     return true;
   }
 

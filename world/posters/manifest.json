@@ -203,7 +203,7 @@
     "top": 300,
     "bottom": 180
    },
-   "bytes": 51400,
+   "bytes": 55488,
    "quality": 86,
    "drawCalls": 87,
    "triangles": 88236
@@ -217,7 +217,7 @@
     "top": 370,
     "bottom": 480
    },
-   "bytes": 32822,
+   "bytes": 34776,
    "quality": 86,
    "drawCalls": 82,
    "triangles": 84588

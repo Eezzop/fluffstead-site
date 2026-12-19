@@ -127,6 +127,14 @@ function navHtml(currentId) {
   return `<ul id="site-menu" class="menu-list">${items}</ul>`;
 }
 
+// Cache policy (vercel.json): see the headers below. REVALIDATE for code and HTML, LONG for pictures and the font.
+export const REVALIDATE = 'public, max-age=0, must-revalidate', LONG = 'public, max-age=86400, stale-while-revalidate=604800';
+/** URL of a long-cached file with ?v=<first 10 hex of its sha256>: a new picture under the same name is never served stale. */
+function asset(url) {
+  const f = join(ROOT, url.startsWith('/world/') ? '' : 'public', url.slice(1));
+  return existsSync(f) ? `${url}?v=${createHash('sha256').update(readFileSync(f)).digest('hex').slice(0, 10)}` : url;
+}
+
 // Footer = the closing scene of the page: a full-height window onto the world (home page: the live 3D world shows through, see main.js
 // setFooter; other pages, no JS, reduced motion, no WebGL: the poster still of the same scene), with the final CTA card on top and the
 // links on one glass panel at the bottom. Links are grouped (Game, Legal, Contact), short labels; local links come from data/nav.json
@@ -144,10 +152,10 @@ function footerHtml(ga) {
   };
   const cols = FOOT_GROUPS.map(([g, label]) => `<div class="foot-col fc-${g}"><h2 class="foot-h">${label}</h2><ul>${lists[g]}</ul></div>`).join('\n');
   return `<footer class="site-footer" id="site-footer">
-<picture class="foot-poster" aria-hidden="true"><source media="(max-width: 859px)" srcset="/world/posters/footer-portrait.webp" width="750" height="1334"><img src="/world/posters/footer.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
+<picture class="foot-poster" aria-hidden="true"><source media="(max-width: 859px)" srcset="${asset('/world/posters/footer-portrait.webp')}" width="750" height="1334"><img src="${asset('/world/posters/footer.webp')}" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
 <section class="final" aria-labelledby="h-final">
 <h2 id="h-final">Come back inside.</h2>
-<p>Free, in your browser, on your phone or your computer.</p>
+<p>Free, right in your browser.</p>
 <p><a class="btn primary big" href="${site.playUrl}">Play free in your browser</a></p>
 </section>
 <div class="foot-links">
@@ -381,10 +389,15 @@ export function writeVercelJson() {
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
       ] },
       { source: '/llms.txt', headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }] },
-      { source: '/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
-      { source: '/(.*)/', headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
-      { source: '/(css|js)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=3600, stale-while-revalidate=86400' }] },
-      { source: '/(img|vendor|world|fonts)/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }] },
+      { source: '/', headers: [{ key: 'Cache-Control', value: REVALIDATE }] },
+      { source: '/(.*)/', headers: [{ key: 'Cache-Control', value: REVALIDATE }] },
+      // Code and anything coupled to it is revalidated on every load (ETag, a 304 costs one round trip): the HTML, CSS, JS (site, world
+      // module, vendored three.js), JSON and the 3D models (the world code plays clips that live in them). URLs are not fingerprinted, so
+      // any caching here would let a returning visitor mix a fresh file with a stale one after a deploy (e.g. new consent.js + old CSS).
+      { source: '/(.*)\\.(css|js|mjs|json|glb|txt|xml)', headers: [{ key: 'Cache-Control', value: REVALIDATE }] },
+      // Pictures and the font cannot break the page when stale; a picture that changes under the same URL gets ?v=<content hash> (asset()).
+      { source: '/(img|fonts)/(.*)', headers: [{ key: 'Cache-Control', value: LONG }] },
+      { source: '/world/posters/(.*)\\.(webp|png)', headers: [{ key: 'Cache-Control', value: LONG }] },
       { source: '/(og-image.png|favicon-32.png|favicon-48.png|icon-192.png|apple-touch-icon.png)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
     ],
   };

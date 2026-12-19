@@ -331,7 +331,7 @@ test('footer: closing scene (poster of the world, final CTA card, grouped links 
     const foot = html.match(/<footer class="site-footer" id="site-footer">([\s\S]*?)<\/footer>/)?.[1];
     assert.ok(foot, 'closing-scene footer in ' + name);
     // the world: the same scene as a poster still (portrait on phones), decorative, lazy; the home page shows the live world through it
-    assert.match(foot, /^\s*<picture class="foot-poster" aria-hidden="true"><source media="\(max-width: 859px\)" srcset="\/world\/posters\/footer-portrait\.webp"[^>]*><img src="\/world\/posters\/footer\.webp" alt="" [^>]*loading="lazy"/, 'poster ' + name);
+    assert.match(foot, /^\s*<picture class="foot-poster" aria-hidden="true"><source media="\(max-width: 859px\)" srcset="\/world\/posters\/footer-portrait\.webp\?v=[0-9a-f]{10}"[^>]*><img src="\/world\/posters\/footer\.webp\?v=[0-9a-f]{10}" alt="" [^>]*loading="lazy"/, 'poster ' + name);
     for (const p of ['footer.webp', 'footer-portrait.webp']) assert.ok(existsSync(join(DIST, 'world', 'posters', p)), p);
     assert.ok(/<section class="final" aria-labelledby="h-final">\s*<h2 id="h-final">Come back inside\.<\/h2>/.test(foot), 'final card ' + name);
     assert.ok(/<a class="btn primary big" href="https:\/\/play\.fluffstead\.com">Play free in your browser<\/a>/.test(foot), 'final CTA ' + name);
@@ -608,8 +608,8 @@ test('hostname guard: only the production host measures; localhost, 127.0.0.1 an
 });
 
 // consent.js runs here against a tiny fake browser: nothing loads and nothing is stored before Accept
-function fakeBrowser({ id = 'G-TEST123456', stored = null, cookie = '', storageThrows = false, hostname = 'www.fluffstead.com', hosts = 'www.fluffstead.com' } = {}) {
-  const el = tag => ({ tag, children: [], attrs: {}, className: '', listeners: {}, removed: false, append(...n) { this.children.push(...n); }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.listeners[t] = f; }, remove() { this.removed = true; }, focus() { env.focused = this; }, after(n) { env.placed.push(n); }, click() { this.listeners.click && this.listeners.click(); }, get firstChild() { return this.children[0]; } });
+function fakeBrowser({ id = 'G-TEST123456', stored = null, cookie = '', storageThrows = false, hostname = 'www.fluffstead.com', hosts = 'www.fluffstead.com', cssPosition = 'fixed' } = {}) {
+  const el = tag => ({ tag, children: [], attrs: {}, className: '', style: {}, listeners: {}, removed: false, append(...n) { this.children.push(...n); }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(t, f) { this.listeners[t] = f; }, remove() { this.removed = true; }, focus() { env.focused = this; }, after(n) { env.placed.push(n); }, click() { this.listeners.click && this.listeners.click(); }, get firstChild() { return this.children[0]; } });
   const store = new Map(stored ? [['fs_consent', stored]] : []);
   const env = { placed: [], head: [], cookieWrites: [], focused: null, jar: cookie, store };
   const settings = el('button');
@@ -622,7 +622,7 @@ function fakeBrowser({ id = 'G-TEST123456', stored = null, cookie = '', storageT
       get cookie() { return env.jar; },
       set cookie(v) { env.cookieWrites.push(v); if (/expires=Thu, 01 Jan 1970/.test(v)) { const n = v.split('=')[0]; env.jar = env.jar.split(';').map(c => c.trim()).filter(c => c.split('=')[0] !== n).join('; '); } },
     },
-    location: { hostname }, matchMedia: () => ({ matches: false }), encodeURIComponent,
+    location: { hostname }, matchMedia: () => ({ matches: false }), encodeURIComponent, getComputedStyle: () => ({ position: cssPosition }),
     localStorage: { getItem: k => { if (storageThrows) throw new Error('denied'); return store.get(k) ?? null; }, setItem: (k, v) => { if (storageThrows) throw new Error('denied'); store.set(k, v); } },
   };
   ctx.window = ctx;
@@ -709,6 +709,29 @@ test('consent.js: footer "Cookie settings" reopens the choice; declining after a
   assert.deepEqual(b.layer().pop(), ['consent', 'update', { analytics_storage: 'denied' }]);
   assert.equal(b.env.jar, 'theme=sand', 'only the analytics cookies are removed');
   assert.equal(b.env.focused, b.settings, 'focus returns to the footer button');
+});
+
+test('consent.js: the banner never renders in the page flow, even with a stale stylesheet that lacks the .consent rules', () => {
+  const ok = fakeBrowser();
+  assert.deepEqual(ok.banner().style, {}, 'styled by site.css: no inline style');
+  for (const cssPosition of ['static', '']) {
+    const st = fakeBrowser({ cssPosition }).banner().style;
+    assert.equal(st.position, 'fixed', 'floats at the bottom');
+    assert.ok(st.bottom && st.left && st.right && Number(st.zIndex) > 40, 'pinned to the bottom edge, above the header');
+  }
+});
+
+test('vercel.json caching: HTML, CSS, JS, JSON and models revalidate on every load; only pictures and the font are cached long; changed posters are versioned', () => {
+  const cfg = JSON.parse(read(join(ROOT, 'vercel.json')));
+  const cc = cfg.headers.flatMap(h => h.headers.filter(x => x.key === 'Cache-Control').map(x => [h.source, x.value]));
+  const re = src => new RegExp('^' + src.replace(/\(\.\*\)/g, '.*') + '$');
+  const policy = path => cc.filter(([src]) => re(src).test(path)).map(([, v]) => v);
+  for (const p of ['/', '/faq/', '/css/site.css', '/js/consent.js', '/js/main.js', '/world/world.js', '/world/src/models.js', '/vendor/three/three.bundle.min.js', '/world/assets/mochi.glb', '/world/assets/manifest.json', '/sitemap.xml', '/robots.txt'])
+    assert.deepEqual(policy(p), ['public, max-age=0, must-revalidate'], 'revalidate ' + p);
+  for (const p of ['/img/pets/mochi.webp', '/fonts/playpen-sans-latin.woff2', '/world/posters/footer.webp']) {
+    const v = policy(p); assert.equal(v.length, 1, 'one rule for ' + p); assert.match(v[0], /max-age=86400/);
+  }
+  for (const f of htmlFiles()) for (const m of read(f).matchAll(/\/world\/posters\/footer(-portrait)?\.webp(\?v=[0-9a-f]{10})?/g)) assert.ok(m[2], 'footer poster URL is versioned in ' + relative(DIST, f));
 });
 
 test('consent.js: robust when localStorage is blocked or the id is missing', () => {
