@@ -4,7 +4,8 @@
 //    triangles <= 120k per frame (shadow pass included), the console stays clean, live frame rate is reported;
 //  - reduced motion: ready resolves, nothing animates on its own (two samples 0.7 s apart are identical);
 //  - WebGL disabled (--disable-webgl): ready REJECTS with a clear error and nothing is thrown at the page;
-//  - footer runner: ready resolves, non-blank, <= 30 draw calls, start/stop work.
+//  - closing scene (setFooter): 5 pets, non-blank, within the scene budgets, plaza centred in the safe area, setActive pauses/resumes;
+//  - footer runner (footer.js, kept for the demo): ready resolves, non-blank, <= 30 draw calls, start/stop work.
 // Usage: node world/tests/smoke.mjs [--quick]   (exit code 1 on any failure; ~6 min full, ~3 min quick). Prints the measured numbers.
 import {withPage} from '../tools/shoot.mjs';
 
@@ -54,6 +55,18 @@ for(const [w, h, top, bottom] of [[375, 812, .36, 0], [390, 844, .05, .42]]){
   console.log('WebGL disabled');
   ok(r && r.ready === false && /WebGL/i.test(r.error || ''), 'ready rejects with a WebGL error: ' + (r && r.error));
   ok(logs.length === 0, 'console clean (no uncaught rejection)' + (logs.length ? ': ' + logs.slice(0, 3).join(' | ') : ''));
+}
+for(const [w, h, top, bottom] of [[375, 812, .28, .36], [1440, 900, .3, .2]]){
+  const {r, logs} = await run('closing', w, h, {port: 8799, cdp: 9359, query: `&safeTop=${top}&safeBottom=${bottom}`});
+  console.log(`closing scene ${w}x${h}`);
+  ok(r && !r.error && r.footer && r.crew === 5, 'setFooter(true) shows the plaza with 5 pets' + (r && r.error ? ' (' + r.error + ')' : ''));
+  ok(r && nonBlank(r.pixels), 'non-blank: sd ' + (r && r.pixels && r.pixels.sd));
+  ok(r && r.calls <= BUDGET.calls && r.tris <= BUDGET.tris, `draw calls ${r && r.calls} <= ${BUDGET.calls}, triangles ${r && r.tris} <= ${BUDGET.tris}`);
+  const cy = top * h + (h - top * h - bottom * h) / 2;
+  ok(r && r.subject && Math.abs(r.subject.x - w / 2) <= 3 && Math.abs(r.subject.y - cy) <= 3, `plaza centred between the card and the links (${r && r.subject && r.subject.x},${r && r.subject && r.subject.y} vs ${w / 2},${Math.round(cy)})`);
+  ok(r && r.paused && r.resumed, `setActive(false) stops the loop, setActive(true) resumes it (paused ${r && r.paused}, resumed ${r && r.resumed})`);
+  ok(r && r.back, 'setFooter(false) returns to the story');
+  ok(logs.length === 0, 'console clean' + (logs.length ? ': ' + logs.slice(0, 3).join(' | ') : ''));
 }
 for(const [w, h] of [[375, 160], [1440, 220]]){
   const {r, logs} = await run('footer', w, h, {port: 8798, cdp: 9358});

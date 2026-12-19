@@ -8,9 +8,11 @@
   ],
   "cta": {"label": "Play free", "href": "https://play.fluffstead.com"},
   "footer": [
-    {"id": "privacy", "label": "Privacy", "href": "/privacy/"},
-    {"id": "terms", "label": "Terms", "href": "/terms/"},
-    {"id": "patch-notes", "label": "Patch notes", "href": "/patch-notes/"},
-    {"id": "faq", "label": "FAQ", "href": "/faq/"}
+    {"id": "pets", "label": "Pets", "href": "/pets/", "group": "game"},
+    {"id": "how-to-play", "label": "How to play", "href": "/how-to-play/", "group": "game"},
+    {"id": "patch-notes", "label": "Patch notes", "href": "/patch-notes/", "group": "game"},
+    {"id": "faq", "label": "FAQ", "href": "/faq/", "group": "game"},
+    {"id": "privacy", "label": "Privacy", "href": "/privacy/", "group": "legal"},
+    {"id": "terms", "label": "Terms", "href": "/terms/", "group": "legal"}
   ]
 }

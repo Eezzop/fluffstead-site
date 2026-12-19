@@ -139,13 +139,51 @@ async function commonHomeChecks(pg, label, { mobile }) {
     }
   }
   await pg.scrollTo(0);
-  // footer: still runner scene and the big final CTA
+  // footer: the closing scene fills the last screen (poster still here: no world), CTA card on top, links panel at the bottom, free band between
   await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight'));
-  await sleep(500);
-  const ft = await pg.eval(`(()=>{const b=document.querySelector('.final .btn');const r=b.getBoundingClientRect();const run=document.querySelector('#runner');return {t:b.textContent,h:b.getAttribute('href'),w:Math.round(r.width),ht:Math.round(r.height),vis:r.top>=0&&r.bottom<=innerHeight,runner:run.getBoundingClientRect().height,crew:run.querySelectorAll('.crew').length,live:run.classList.contains('live'),over:document.documentElement.scrollWidth>innerWidth+1}})()`);
-  check(ft.t === 'Play free in your browser' && ft.h === 'https://play.fluffstead.com' && ft.ht >= 60 && ft.vis, `${label}: big final CTA visible at the bottom (${ft.w}x${ft.ht})`);
-  check(ft.runner >= 140 && ft.crew === 5 && !ft.live && !ft.over, `${label}: still runner scene above the footer links (no world runner here)`);
-  await pg.scrollTo(0);
+  await sleep(1200);
+  check(await footerChecks(pg, label, { poster: true }), `${label}: closing scene checks ran`);
+  await pg.scrollTo(0); await sleep(500);
+  check(await pg.eval(`!document.documentElement.classList.contains('foot-in') && getComputedStyle(document.querySelector('.site-header')).opacity === '1'`), `${label}: header is back at the top of the page`);
+}
+
+// The closing scene, measured at the very end of the page. poster: true = the still must be shown (no live world), false = hidden.
+async function footerChecks(pg, label, { poster }) {
+  const f = await pg.eval(`(()=>{const f=document.getElementById('site-footer'),fr=f.getBoundingClientRect(),b=document.querySelector('.final .btn'),r=b.getBoundingClientRect(),c=document.querySelector('.final').getBoundingClientRect(),
+    L=document.querySelector('.foot-links').getBoundingClientRect(),pic=f.querySelector('.foot-poster'),img=pic.querySelector('img'),last=[...f.querySelectorAll('.foot-links a, .foot-fine')].pop().getBoundingClientRect();
+    return {t:b.textContent,h:b.getAttribute('href'),ht:Math.round(r.height),cta:r.top>=0&&r.bottom<=innerHeight,fh:fr.height,vh:innerHeight,links:L.top>=0&&L.bottom<=innerHeight+1,last:last.bottom<=innerHeight+1,
+      band:Math.round(L.top-c.bottom),poster:getComputedStyle(pic).display!=='none'&&img.complete&&img.naturalWidth>0,bg:getComputedStyle(f).backgroundColor,
+      over:document.documentElement.scrollWidth>innerWidth+1,footIn:document.documentElement.classList.contains('foot-in'),hdr:getComputedStyle(document.querySelector('.site-header')).opacity,
+      small:[...f.querySelectorAll('a,button')].filter(e=>e.getClientRects().length).map(e=>{const q=e.getBoundingClientRect();return [e.textContent.trim().slice(0,20),Math.round(q.width),Math.round(q.height)]}).filter(([,w,h])=>w<44||h<44)}})()`);
+  check(f.t === 'Play free in your browser' && f.h === 'https://play.fluffstead.com' && f.ht >= 60 && f.cta, `${label}: big final CTA visible in the closing scene`);
+  check(f.fh >= f.vh - 1 && f.links && f.last && !f.over, `${label}: footer fills the screen (${f.fh}px of ${f.vh}), links panel and fine print fully visible`);
+  check(f.band >= f.vh * 0.25, `${label}: a free band for the scene between the card and the links (${f.band}px)`);
+  check(poster ? f.poster : !f.poster && f.bg === 'rgba(0, 0, 0, 0)', `${label}: ${poster ? 'poster still of the scene shown' : 'live world shows through (transparent, no poster)'}`);
+  check(f.small.length === 0, `${label}: footer touch targets >= 44x44${f.small.length ? ' -> ' + JSON.stringify(f.small) : ''}`);
+  if (poster) {
+    // contrast against the REAL scene: sample the poster pixels under every footer text box (as drawn, object-fit cover); the title is
+    // compared with the scene itself, the links with their cream panel laid over it. The live world renders the same scene.
+    const c = await pg.eval(`(()=>{const f=document.getElementById('site-footer'),img=f.querySelector('.foot-poster img'),fr=f.getBoundingClientRect();
+      const k=Math.max(fr.width/img.naturalWidth,fr.height/img.naturalHeight),ox=(fr.width-img.naturalWidth*k)/2,oy=(fr.height-img.naturalHeight*k)/2;
+      const cv=document.createElement('canvas');cv.width=Math.round(fr.width);cv.height=Math.round(fr.height);const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,ox,oy,img.naturalWidth*k,img.naturalHeight*k);
+      const lin=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4},L=(r,g2,b)=>.2126*lin(r)+.7152*lin(g2)+.0722*lin(b);
+      const panel=getComputedStyle(f.querySelector('.foot-links')).backgroundImage.match(/rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?\\)/).slice(1).map(Number);
+      let worst=99,where='';
+      for(const el of f.querySelectorAll('.final h2,.final p:not(:last-child),.foot-h,.foot-links a,.foot-links button,.foot-fine span')){ if(!el.getClientRects().length) continue;
+        const mist=el.closest('.foot-links')?panel:[0,0,0,0];   // title: the scene itself; links: the cream panel over the scene
+        const r=el.getBoundingClientRect(),d=g.getImageData(Math.max(0,r.left-fr.left),Math.max(0,r.top-fr.top),Math.max(1,Math.round(r.width)),Math.max(1,Math.round(r.height))).data;
+        const tc=getComputedStyle(el).color.match(/\\d+/g).map(Number),lt=L(...tc);
+        // 2nd percentile per text box: a lone star or firefly pixel under a glyph does not make a line unreadable, a bright area does
+        const qs=[];for(let i=0;i<d.length;i+=8){const a=mist[3]??1,bg=[0,1,2].map(j=>mist[j]*a+d[i+j]*(1-a)),lb=L(...bg);qs.push((Math.max(lt,lb)+.05)/(Math.min(lt,lb)+.05));}
+        qs.sort((x,y)=>x-y);const q=qs[Math.floor(qs.length*.02)];if(q<worst){worst=q;where=el.textContent.trim().slice(0,20);}}
+      return {worst:+worst.toFixed(2),where,alpha:panel[3]}})()`);
+    check(c.worst >= 4.5, `${label}: footer text contrast on the real scene pixels >= 4.5:1 (2nd percentile, worst ${c.worst} at "${c.where}", panel alpha ${c.alpha})`);
+  }
+  check(f.footIn && f.hdr === '0', `${label}: the header steps aside while the closing scene fills the screen`);
+  await pg.eval(`document.querySelector('.site-header .brand').focus()`); await sleep(450);
+  check(await pg.eval(`getComputedStyle(document.querySelector('.site-header')).opacity`) === '1', `${label}: the header comes back when it gets keyboard focus`);
+  await pg.eval(`document.activeElement.blur()`);
+  return true;
 }
 
 const NO_WORLD = 'window.__FLUFFSTEAD_TEST_WORLD__=false;';
@@ -213,6 +251,8 @@ async function scenarioReduced() {
   check(await pg.eval(`[...document.querySelectorAll('.panel')].every(p=>getComputedStyle(p).opacity==='1')`), 'reduced: all text panels visible at once');
   check(await pg.eval(`getComputedStyle(document.documentElement).scrollBehavior === 'auto'`), 'reduced: no smooth scrolling');
   check(await pg.eval('window.__calls.length === 0'), 'reduced: world never created');
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1200);
+  await footerChecks(pg, 'reduced', { poster: true });
   check(await pg.eval(`document.querySelectorAll('.beat').length === 8 && getComputedStyle(document.querySelector('.beat')).backgroundImage.includes('gradient')`), 'reduced: poster/gradient layer present for each beat');
   cleanConsole(pg, 'reduced');
 }
@@ -237,15 +277,17 @@ async function scenarioNoJs() {
   check(r.h1 > 20 && r.panels, 'no-js: readable page, every beat text present and opaque');
   check(r.nav && r.btn === 'none', 'no-js: nav links listed without a menu button');
   check(!r.over, 'no-js: no horizontal overflow');
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1200);
+  const nf = await pg.eval(`(()=>{const f=document.getElementById('site-footer'),img=f.querySelector('.foot-poster img'),L=document.querySelector('.foot-links').getBoundingClientRect();return {fh:f.getBoundingClientRect().height,vh:innerHeight,img:img.complete&&img.naturalWidth>0,links:L.top>=0&&L.bottom<=innerHeight+1,n:f.querySelectorAll('.foot-nav a').length}})()`);
+  check(nf.fh >= nf.vh - 1 && nf.img && nf.links && nf.n === 8, `no-js: closing scene with its poster still and the 8 footer links (${JSON.stringify(nf)})`);
   await pg.goto(URL0 + '/pets/', 200);
   check(await pg.eval('document.querySelectorAll(".pet").length') === 25, 'no-js: pets page renders');
 }
 
-const fakeWorld = ({ runner = true, onMusic = false } = {}) => `window.__calls=[];window.__FLUFFSTEAD_TEST_WORLD__={${runner ? `createFooterRunner(canvas,opts){window.__calls.push(['runner',JSON.stringify(opts)]);canvas.width=64;canvas.height=32;
-  return {ready:new Promise(r=>setTimeout(r,100)),setActive(b){window.__calls.push(['runnerActive',b])},dispose(){window.__calls.push(['runnerDispose'])}}},` : ''}createWorld(canvas,opts){window.__calls.push(['create',JSON.stringify(opts)]);
+const fakeWorld = ({ footer = true, onMusic = false } = {}) => `window.__calls=[];window.__FLUFFSTEAD_TEST_WORLD__={createWorld(canvas,opts){window.__calls.push(['create',JSON.stringify(opts)]);
   canvas.width=64;canvas.height=64;const c=canvas.getContext('2d');c.fillStyle='#8fb996';c.fillRect(0,0,64,64);
   return {ready:new Promise(r=>setTimeout(r,150)),setSafeArea(a){window.__safe=a;window.__calls.push(['safe',JSON.stringify(a)])},setProgress(p){window.__p=p},setSection(i){window.__calls.push(['section',i])},pointer(x,y){window.__calls.push(['pointer',x,y])},
-  setMusic(b){window.__calls.push(['music',b])},${onMusic ? 'onMusicChange(cb){window.__musicCb=cb;return ()=>{}},' : ''}resize(){window.__calls.push(['resize'])},dispose(){window.__calls.push(['dispose'])}}}};`;
+  setMusic(b){window.__calls.push(['music',b])},${onMusic ? 'onMusicChange(cb){window.__musicCb=cb;return ()=>{}},' : ''}${footer ? "setFooter(b){window.__calls.push(['footer',b])},setActive(b){window.__calls.push(['active',b])}," : ''}resize(){window.__calls.push(['resize'])},dispose(){window.__calls.push(['dispose'])}}}};`;
 const FAKE_WORLD = fakeWorld();
 
 async function scenarioStage() {
@@ -278,13 +320,21 @@ async function scenarioStage() {
   check(await pg.eval(`window.__calls.some(c=>c[0]==='pointer')`), 'stage: pointer events forwarded');
   await pg.scrollTo(await pg.eval(`document.querySelector('.after').offsetTop`)); await sleep(300);
   check(await pg.eval(`(()=>{const a=document.querySelector('.after').getBoundingClientRect();return a.top<=0 && getComputedStyle(document.querySelector('.after')).backgroundColor!=='rgba(0, 0, 0, 0)'})()`), 'stage: opaque content section covers the stage after the story');
-  // footer runner: created lazily when the footer comes near, active while visible, paused after
-  check(await pg.eval(`!window.__calls.some(c=>c[0]==='runner')`), 'runner: not created before the footer is near');
+  // closing scene: the stage is paused while the opaque content covers it, the world switches to its footer scene at the end, and back
+  const last = k => pg.eval(`(window.__calls.filter(c=>c[0]==='${k}').pop()||[])[1]`);
+  await pg.scrollTo(await pg.eval(`document.querySelector('.after').offsetTop + 300`)); await sleep(500);
+  check(await last('active') === false, 'closing scene: the world is paused while the content after the story covers it');
+  check(await last('footer') !== true, 'closing scene: not switched before the footer shows');
   await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1200);
-  check(await pg.eval(`window.__calls.some(c=>c[0]==='runner')`) && await pg.eval(`document.querySelector('#runner').classList.contains('live')`), 'runner: createFooterRunner called and the canvas goes live');
-  check(await pg.eval(`window.__calls.filter(c=>c[0]==='runnerActive').pop()[1]`) === true, 'runner: active while on screen');
-  await pg.scrollTo(0); await sleep(600);
-  check(await pg.eval(`window.__calls.filter(c=>c[0]==='runnerActive').pop()[1]`) === false, 'runner: paused when off screen');
+  check(await last('footer') === true && await last('active') === true, 'closing scene: setFooter(true) and active again at the end of the page');
+  check(await pg.eval(`document.documentElement.classList.contains('foot-live')`), 'closing scene: footer is a window onto the live world (html.foot-live)');
+  const fs = await pg.eval(`(()=>{const c=document.querySelector('.final').getBoundingClientRect(),L=document.querySelector('.foot-links').getBoundingClientRect();return {a:window.__safe,cb:c.bottom,lt:L.top,vh:innerHeight}})()`);
+  check(fs.a && fs.a.top >= fs.cb - 1 && fs.vh - fs.a.bottom <= fs.lt + 1 && fs.vh - fs.a.top - fs.a.bottom > 150, `closing scene: safe area = the band between the CTA card and the links (${JSON.stringify(fs.a)})`);
+  await footerChecks(pg, 'stage', { poster: false });
+  await pg.scrollTo(await pg.eval(`document.querySelector('.after').offsetTop + 300`)); await sleep(700);
+  check(await last('active') === false, 'closing scene: paused again under the content');
+  await pg.scrollTo(0); await sleep(700);
+  check(await last('footer') === false && await last('active') === true, 'closing scene: back to the story (setFooter(false)) and running at the top');
   cleanConsole(pg, 'stage');
 }
 
@@ -310,7 +360,7 @@ async function scenarioSafeArea() {
 
 async function scenarioMusicSync() {
   console.log('music button follows world.onMusicChange');
-  const pg = await Page.open(cdp, { w: 375, h: 812, mobile: true, init: fakeWorld({ runner: false, onMusic: true }) });
+  const pg = await Page.open(cdp, { w: 375, h: 812, mobile: true, init: fakeWorld({ footer: false, onMusic: true }) });
   await pg.goto(URL0 + '/', 2500);
   await pg.scrollTo(await pg.eval(`document.querySelectorAll('.beat')[5].offsetTop`)); await sleep(500);
   await pg.click('.music');
@@ -319,9 +369,10 @@ async function scenarioMusicSync() {
   check(await pg.eval(`document.querySelector('.music').getAttribute('aria-pressed')==='true' && document.querySelector('.music use').getAttribute('href')==='#i-music'`), 'music: onMusicChange(true) paints the button');
   await pg.eval('window.__musicCb(false)');
   check(await pg.eval(`document.querySelector('.music').getAttribute('aria-pressed')==='false' && document.querySelector('.music use').getAttribute('href')==='#i-music-off'`), 'music: onMusicChange(false) paints it off');
-  // no createFooterRunner in this world: the still scene stays and nothing breaks
-  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1000);
-  check(await pg.eval(`!document.querySelector('#runner').classList.contains('live')`), 'runner: graceful fallback when the world has no createFooterRunner');
+  // no setFooter in this world: the footer keeps its poster still and nothing breaks
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1200);
+  check(await pg.eval(`!document.documentElement.classList.contains('foot-live')`), 'closing scene: graceful fallback when the world has no setFooter');
+  await footerChecks(pg, 'no setFooter', { poster: true });
   cleanConsole(pg, 'music sync');
 }
 
@@ -332,6 +383,8 @@ async function scenarioWorldFails() {
   await pg.goto(URL0 + '/', 2000);
   check(await pg.eval(`!document.documentElement.classList.contains('stage-on') && !document.querySelector('.stage')`), 'fallback: a failing world reverts to posters');
   check(await pg.eval(`document.querySelector('h1').getBoundingClientRect().height > 20`), 'fallback: text still visible');
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1200);
+  await footerChecks(pg, 'fallback', { poster: true });
   cleanConsole(pg, 'fallback', [/3D world off/]);
 }
 

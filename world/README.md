@@ -13,6 +13,8 @@ await world.ready;            // rejects (Error 'world: WebGL2 unavailable' / 'W
 world.setProgress(p);         // p 0..1 over the 8 story sections, from native scroll; the camera follows with damping (no scroll-jacking)
 world.setSection(i);          // 0..7; used if you have no continuous progress, and in reduced motion (jumps to that still)
 world.setSafeArea({top, bottom, left, right});   // CSS px of the canvas covered by page UI (text panel); null = default framing
+world.setFooter(true);        // closing scene (the site footer): the night plaza where FOOTER_CREW wander; false = back to the story. Instant switch
+world.setActive(false);       // stop the loop while the canvas is hidden behind opaque page content; true = run again
 world.pointer(x, y);          // -1..1 from the canvas centre: tiny camera parallax + the hero egg wobbles
 await world.setMusic(true);   // call inside the click handler; resolves to the real state (the game's generative music engine)
 world.onMusicChange(on => button.ariaPressed = on);   // fires on every change, also when the browser suspends audio; returns unsubscribe
@@ -25,6 +27,7 @@ world.cycleOutfit();          // next outfit on the dressed pet (tap / hover in 
 world.collectionAnchors();    // [{id, name, x, y (CSS px), visible, lit}] for name tags on hover in section 6
 world.stats();                // {section, s, frames, calls, triangles, cpuMs, fps, quality, shadowMap, pixelRatio, ...}
 world.renderAt(s);            // deterministic still at story time s (posters, tests)
+world.renderFooterAt(t);      // deterministic still of the closing scene after t s of wandering (posters/footer*.webp use t = 7)
 ```
 
 **Progress mapping.** Story time `s = 7p`; section `i` is shown exactly at `p = i/7`. With 8 equal-height story sections stacked and `p = scrollY / (7 * sectionHeight)`
@@ -40,7 +43,14 @@ the ranch, the collection) sits at the centre of the rectangle. Landscape withou
 screen position (the smoke test checks it is within 3 px of the safe centre at 375x812 and 390x844 for all 8 sections).
 Portrait posters (`N-portrait.webp`) are rendered with the panel over the top 36 % (`safeArea` in `posters/manifest.json`).
 
-### Footer scene
+### Closing scene (site footer)
+
+`setFooter(true)` shows the stone plaza of the meadow at night (`FOOTER_KEY`, `FOOTER_TOD` in `src/story.js`), lanterns lit, stars, no clouds, fireflies,
+and the crew of `FOOTER_CREW` (catalog: Biscuit with its crown + Mochi, Pip, Quack, Nibbles) strolling, pausing and wiggling (`createWander` in
+`src/footer-motion.js`: pure, seeded, node-tested: stays on the plaza, keeps apart, walks and rests). The crew are the collection's own files
+(no extra model; they keep their Walk clip, ~2 KB each). The safe area frames the plaza between the site's CTA card and its links.
+
+### Footer runner (separate canvas, kept for the demo; the site no longer uses it)
 
 ```js
 import {createFooterRunner} from './world/footer.js';
@@ -61,7 +71,7 @@ while `fluffstead-site/vendor/three/` does not exist yet.
     node world/tests/run.mjs              # node tests: contract, story maths, budgets, the game's music tests (unchanged copy)
     node world/tests/smoke.mjs            # headless Chrome, real WebGL: 375x812 + 1440x900, reduced motion, WebGL disabled, footer
     node world/tools/build-assets.mjs     # re-copy + optimise the game models listed in src/catalog.js -> assets/ + manifest.json
-    node world/tools/posters.mjs          # 16 poster stills (+ CONTACT.png, manifest.json) under the 120 KB cap
+    node world/tools/posters.mjs          # 16 poster stills + 2 closing-scene stills (+ CONTACT.png, manifest.json) under the 120 KB cap (--footer-only: just the 2)
     node world/tools/facecheck.mjs <dir>  # close-ups of the dressed pet (every outfit) and of the biped species
     node world/tools/fitcheck.mjs         # how far each hat / pair of glasses was moved to sit on the head (cm) and the residual
 
@@ -74,6 +84,7 @@ while `fluffstead-site/vendor/three/` does not exist yet.
 | triangles per frame, shadow pass included | <= 120k | 71k-115k (worst: section 7, high) |
 | poster stills (WebP) | < 120 KB each | see posters/manifest.json |
 | footer scene | <= 30 calls, <= 400 KB extra | 9 calls, 107 KB (pet + hat already cached by the home) |
+| closing scene (setFooter) | scene budgets above | 82-90 calls, ~85-89k triangles (high), +8 KB of Walk clips, 2 stills 84 KB |
 | frame cost (headless, dpr 1) | 60 fps goal on a mid phone | ~2-3 ms CPU per frame; a real phone test is the owner's |
 
 Quality tiers: `low` = dpr 1, no MSAA, no shadow map (contact shadows), 30 fps cap; `medium` = dpr 1.5, 1024 shadow map refreshed every 2nd frame;

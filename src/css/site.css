@@ -16,6 +16,7 @@
   --sage: #8fb996; --sage-l: #dcebdc; --sage-d: #3f6b4a;
   --peach: #f2a283; --peach-l: #f9dfd2; --peach-d: #d98866;
   --blue: #8fbdd1; --blue-l: #d9eaf2; --focus: #2f6f8a;
+  --night-ink: #fffaf2;                            /* footer title, directly on the night scene */
   --ink-btn: #3b3226;                              /* button labels: 5.4:1 on the darker half of the peach button */
   --tc: #8c7f70; --tr: #4f8aa6; --te: #8a68b4; --tl: #b5801c; /* rarity star colours (the game's, darkened to reach 3:1 on cream) */
   --glass-rgb: 255 250 242; --glass-a: .9;         /* header pills: cream at 90%, tested over black and white */
@@ -260,30 +261,53 @@ body.inner main { padding-top: var(--header-h); }
 .box { background: var(--sage-l); border-radius: 14px; padding: 12px 16px; margin: 14px 0; }
 .back, .contact, .foot { display: inline-flex; align-items: center; min-height: 44px; }
 
-/* footer: a small runner scene (live canvas when the world offers one, otherwise this still scene), a big final CTA, then the links */
-.site-footer { position: relative; z-index: 2; background: var(--sand); padding: 0 0 36px; }
-.runner { position: relative; height: 150px; overflow: hidden; background: linear-gradient(180deg, #cfe6ee 0 55%, #a9cdb0 55% 100%); }
-.runner .scene { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; align-items: flex-end; justify-content: center; gap: 12px; transition: opacity .5s; }
-.runner .hero { height: 80px; width: auto; }
-.runner .crew { width: 56px; height: 56px; }
-.runner-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .6s; }
-.runner.live .runner-canvas { opacity: 1; }
-.runner.live .scene { opacity: 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .runner .crew { animation: bob 1.6s ease-in-out infinite; }
-  .runner .c1 { animation-delay: .2s; } .runner .c2 { animation-delay: .4s; } .runner .c3 { animation-delay: .6s; } .runner .c4 { animation-delay: .8s; }
+/* footer */
+/* The closing scene: a full-height window onto the world. Home page once the live world supports it (html.foot-live): transparent,
+   the fixed 3D stage shows through (main.js switches the world to its night plaza, world.setFooter). Everywhere else: the poster still
+   of the same scene (background = the night zenith until it loads). The final CTA (top) and the links (bottom) leave the middle band
+   free for the pets. */
+.site-footer { position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 100vh; min-height: 100svh; padding: 16px 12px max(12px, env(safe-area-inset-bottom)); background: #2f3a63; overflow: hidden; }
+.foot-poster, .foot-poster img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.foot-poster img { object-fit: cover; object-position: 50% 50%; }
+html.foot-live .site-footer { background: transparent; }
+html.foot-live .foot-poster { display: none; }
+/* The title block sits directly on the night sky of the scene (no box, no haze): light text, a faint shadow only for robustness.
+   The links sit on one translucent cream panel in the site style (cut corners like the story panels). Contrast is tested against the
+   panel over a black scene and, in the smoke test, against the real scene pixels under each text. */
+.final { position: relative; z-index: 1; width: 100%; max-width: 30rem; margin: 0 auto; padding: 4px 6px 0; text-align: center; color: var(--night-ink); text-shadow: 0 1px 3px rgb(20 24 52 / .55); }
+.final h2 { color: var(--night-ink); font-size: clamp(1.5rem, 7vw, 1.9rem); margin-bottom: .15em; }
+.final p { margin: 0; color: var(--night-ink); line-height: 1.45; }
+.final p:last-child { margin-top: 14px; }
+.final .btn { text-shadow: none; }
+.foot-links { position: relative; z-index: 1; width: 100%; background: linear-gradient(135deg, rgb(255 250 242 / .94) 0 66%, rgb(246 236 218 / .94) 66% 100%); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
+.final .btn.big { padding: 0 30px; font-size: 1.15rem; }
+.foot-links { max-width: 1100px; margin: 0 auto; padding: 10px 14px 12px; }
+.foot-nav { display: grid; gap: 0; }
+.foot-col { display: grid; grid-template-columns: 4.4rem 1fr; align-items: start; }
+.foot-h { margin: 0; font-size: .8125rem; font-weight: var(--w-ui); letter-spacing: .01em; line-height: 44px; color: var(--dim); }
+.site-footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 2px; }
+.site-footer ul a, .site-footer .linkbtn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: var(--r-pill); color: var(--ink); font-weight: var(--w-ui); font-size: .9375rem; text-decoration: none; }
+.site-footer .linkbtn { border: 0; background: none; font-family: inherit; line-height: inherit; cursor: pointer; }
+.site-footer ul a:hover, .site-footer .linkbtn:hover { background: var(--sand); color: var(--sage-d); text-decoration: underline; text-underline-offset: 3px; }
+.foot-fine { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid rgb(75 64 57 / .14); color: var(--dim); font-size: .8125rem; line-height: 1.45; }
+/* the consent card is fixed at the bottom while it is open: the footer grows by its height, the last links stay above it */
+body:has(> .consent) .site-footer { min-height: calc(100svh + 200px); padding-bottom: 236px; }
+@media (min-width: 640px) { body:has(> .consent) .site-footer { min-height: calc(100svh + 140px); padding-bottom: 168px; } }
+@media (min-width: 860px) {
+  .site-footer { padding: 28px 24px max(20px, env(safe-area-inset-bottom)); }
+  .final { max-width: 40rem; padding-top: 8px; }
+  .final h2 { font-size: 2.4rem; }
+  .final .btn.big { padding: 0 44px; font-size: 1.25rem; }
+  .foot-links { padding: 10px 20px 12px; }
+  .foot-nav { grid-template-columns: auto auto auto; justify-content: space-between; gap: 0 28px; }
+  .foot-col { grid-template-columns: auto 1fr; column-gap: 6px; }
+  .foot-fine { justify-content: space-between; }
 }
-.final { text-align: center; padding: 48px 20px 40px; }
-.final h2 { margin-bottom: .2em; }
-.final p { color: var(--dim); }
-.final p:last-child { margin-bottom: 0; }
-.foot-grid { display: grid; gap: 24px; }
-.foot-grid p { margin: .4em 0 0; }
-.site-footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 18px; }
-.site-footer ul a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--ink); font-weight: var(--w-ui); }
-.site-footer .ai { color: var(--dim); font-size: .95rem; margin: 0; }
-.site-footer .linkbtn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0; border: 0; background: none; font: inherit; font-weight: var(--w-ui); color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.site-footer .linkbtn:hover { color: var(--sage-d); }
+/* the header steps aside while the closing scene fills the screen (nav.js sets .foot-in); it comes back on focus or when scrolling up */
+.site-header { transition: opacity .3s ease, transform .3s ease; }
+html.foot-in .site-header:not(:focus-within) { opacity: 0; transform: translateY(-100%); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .site-header { transition: none; } }
+/* end footer */
 
 /* analytics consent (only exists when analytics is on): a small card at the bottom, two equal buttons, never blocks the page */
 .consent { position: fixed; z-index: 60; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); max-width: 440px; margin: 0 auto; padding: 14px 16px 14px; background: var(--g-card); color: var(--ink); filter: drop-shadow(0 8px 18px rgb(75 64 57 / .28)); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
@@ -295,13 +319,10 @@ body.inner main { padding-top: var(--header-h); }
 @media (min-width: 640px) { .consent { left: 20px; right: auto; margin: 0; bottom: 16px; max-width: 600px; padding: 12px 18px; } .consent { display: grid; grid-template-columns: 340px 1fr; align-items: center; column-gap: 8px; } .consent-title, .consent-body { grid-column: 1 / -1; } .consent-more { margin: 0; padding: 0 10px; justify-content: flex-start; } }
 @media (prefers-reduced-motion: no-preference) { .consent.fade { animation: consent-in .35s ease-out both; } }
 @keyframes consent-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@media (min-width: 860px) { .foot-grid { grid-template-columns: 1.2fr 2fr; align-items: start; } .foot-grid .ai { grid-column: 1 / -1; } .runner { height: 190px; } .runner .crew { width: 72px; height: 72px; } .runner .hero { height: 100px; } }
 @media (max-width: 420px) {
   .wrap { padding: 0 14px; }
   .bar { gap: 6px; }
   .brand { font-size: 1.05rem; gap: 8px; }
   .site-header .brand { padding-right: 12px; }
   .menu-btn, .btn.small { padding: 0 14px; }
-  .runner .crew { width: 48px; height: 48px; }
-  .runner .scene { gap: 6px; }
 }

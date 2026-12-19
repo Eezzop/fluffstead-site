@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import * as S from '../src/story.js';
-import {SPECIES, LOOKS, ASSET_FILES, ACCESSORY_IDS, DYES, STAR, FOOTER_PET, FOOTER_HAT} from '../src/catalog.js';
+import {SPECIES, LOOKS, ASSET_FILES, ACCESSORY_IDS, DYES, STAR, FOOTER_PET, FOOTER_HAT, FOOTER_CREW} from '../src/catalog.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -23,9 +23,9 @@ function returnedKeys(src, fnName){
 
 await test('createWorld returns the PITCH contract (+ extras), the WebGL-failure object has the same surface', () => {
   const src = read('world.js'), keys = returnedKeys(src, 'createWorld');
-  for(const k of ['ready', 'setProgress', 'setSection', 'setSafeArea', 'pointer', 'setMusic', 'resize', 'dispose', 'onMusicChange', 'complete', 'stats', 'cycleOutfit', 'collectionAnchors', 'renderAt']) assert.ok(keys.has(k), 'missing ' + k);
+  for(const k of ['ready', 'setProgress', 'setSection', 'setSafeArea', 'setFooter', 'setActive', 'pointer', 'setMusic', 'resize', 'dispose', 'onMusicChange', 'complete', 'stats', 'cycleOutfit', 'collectionAnchors', 'renderAt', 'renderFooterAt']) assert.ok(keys.has(k), 'missing ' + k);
   const dead = src.slice(src.indexOf('function deadWorld'), src.indexOf('export function createWorld'));
-  for(const k of ['ready', 'setProgress', 'setSection', 'setSafeArea', 'pointer', 'setMusic', 'onMusicChange', 'resize', 'dispose']) assert.ok(new RegExp(`\\b${k}\\b`).test(dead), 'dead world lacks ' + k);
+  for(const k of ['ready', 'setProgress', 'setSection', 'setSafeArea', 'setFooter', 'setActive', 'pointer', 'setMusic', 'onMusicChange', 'resize', 'dispose']) assert.ok(new RegExp(`\\b${k}\\b`).test(dead), 'dead world lacks ' + k);
   assert.ok(/Promise\.reject\(err\)/.test(dead) && /ready\.catch\(\(\) => \{\}\)/.test(dead), 'dead world rejects ready without an unhandled-rejection warning');
   assert.ok(/export function createWorld\(canvas, opts = \{\}\)/.test(src) && /quality/.test(src) && /reducedMotion/.test(src));
 });
@@ -98,6 +98,30 @@ await test('no network, no tracking: runtime files never fetch third-party URLs'
 await test('footer motion: the firefly stays over the path, finite for 10 minutes', async () => {
   const {footerMotion, PATH_W} = await import('../src/footer-motion.js');
   for(let t = 0; t < 600; t += .25){ const [x, y] = footerMotion(t, PATH_W).firefly; assert.ok(Number.isFinite(x) && Math.abs(x) < 3 && y > .2 && y < 1); }
+});
+
+await test('closing scene: the crew are real species loaded by the collection anyway (no extra model file), the star leads with its crown', () => {
+  assert.equal(FOOTER_CREW[0], STAR); assert.ok(FOOTER_CREW.length >= 3 && FOOTER_CREW.length <= 6, 'a few pets, not a crowd');
+  for(const id of FOOTER_CREW){ assert.ok(SPECIES.some(s => s.id === id), id + ' is a species'); assert.ok(ASSET_FILES.includes(`pets/${id}.glb`), id + ' is already shipped'); }
+  assert.ok(ACCESSORY_IDS.includes(FOOTER_HAT), 'the crown is already shipped');
+  const k = S.FOOTER_KEY; for(const v of [...k.pos, ...k.tgt, ...k.subj, k.fov]) assert.ok(Number.isFinite(v));
+  assert.ok(k.pos[1] > 1 && k.fov >= 18 && k.fov <= 40 && S.FOOTER_TOD && S.FOOTER_TOD.night === 1 && /^#[0-9a-f]{6}$/.test(S.FOOTER_TOD.fog), 'camera above the plaza, sane lens, a real look');
+});
+
+await test('closing scene wander: 10 minutes at 30 fps, pets stay on the plaza, keep apart, walk AND rest, nothing NaN, deterministic', async () => {
+  const {createWander, PEN, WANDER} = await import('../src/footer-motion.js');
+  const w = createWander(FOOTER_CREW.length, {seed: 3}), w2 = createWander(FOOTER_CREW.length, {seed: 3}), modes = {walk: 0, idle: 0, happy: 0};
+  let close = 0, frames = 0;
+  for(let i = 0; i < 18000; i++){
+    w.step(1 / 30); w2.step(1 / 30);
+    for(const p of w.pets){ assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z) && Number.isFinite(p.yaw)); assert.ok(Math.hypot(p.x - PEN.cx, p.z - PEN.cz) <= PEN.r + 1e-6, 'left the plaza'); modes[p.mode]++; }
+    for(let a = 0; a < w.pets.length; a++) for(let b = a + 1; b < w.pets.length; b++){ frames++; if(Math.hypot(w.pets[a].x - w.pets[b].x, w.pets[a].z - w.pets[b].z) < WANDER.gap * .6) close++; }
+  }
+  const n = modes.walk + modes.idle + modes.happy;
+  assert.ok(modes.walk / n > .3 && modes.walk / n < .8, `walking share ${(modes.walk / n).toFixed(2)}`);
+  assert.ok(modes.happy > 0 && modes.idle / n > .15, 'they also stop and wiggle');
+  assert.ok(close / frames < .02, `pets overlap ${(100 * close / frames).toFixed(1)} % of the time`);
+  assert.deepEqual(w.pets.map(p => [p.x, p.z]), w2.pets.map(p => [p.x, p.z]), 'same seed, same walk (posters are reproducible)');
 });
 
 console.log(`\n  world tests OK: ${passed} passed`);
