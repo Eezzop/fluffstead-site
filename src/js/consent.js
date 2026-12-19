@@ -95,7 +95,19 @@ function showBanner(opener) {
   banner.append(title, p, row, a);
   const skip = document.querySelector('.skip');
   if (skip && skip.after) skip.after(banner); else document.body.append(banner); // early in the tab order, drawn fixed at the bottom
+  float(banner);
   if (opener) row.firstChild.focus();
+}
+
+// The stylesheet and this script are separate files. If a stale stylesheet without the .consent rules is ever served with this script,
+// the banner must still float at the bottom: never in the page flow above the header, never shifting the page. Inline styles set through
+// the CSSOM are allowed by the CSP (no style attribute in the HTML).
+function float(el) {
+  let pos = '';
+  try { pos = getComputedStyle(el).position; } catch { pos = ''; }
+  if (pos === 'fixed' || !el.style) return;
+  Object.assign(el.style, { position: 'fixed', zIndex: '60', left: '12px', right: '12px', bottom: '12px', maxWidth: '440px', margin: '0 auto',
+    padding: '14px 16px', background: '#fffaf2', color: '#4b4039', borderRadius: '14px', boxShadow: '0 8px 18px rgba(75, 64, 57, .28)' });
 }
 
 if (ID && HOSTS.includes(location.hostname)) {
