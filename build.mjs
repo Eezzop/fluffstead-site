@@ -127,25 +127,34 @@ function navHtml(currentId) {
   return `<ul id="site-menu" class="menu-list">${items}</ul>`;
 }
 
+// Footer = the closing scene of the page: a full-height window onto the world (home page: the live 3D world shows through, see main.js
+// setFooter; other pages, no JS, reduced motion, no WebGL: the poster still of the same scene), with the final CTA card on top and the
+// links on one glass panel at the bottom. Links are grouped (Game, Legal, Contact), short labels; local links come from data/nav.json
+// (footer[].group), the play link and the contact address from data/site.json. "Cookie settings" belongs to src/js/consent.js (it binds
+// [data-cookie-settings] and un-hides the parent on the production host); it is rendered only when analytics is on.
+// No social links until the site allows external hosts.
+const FOOT_GROUPS = [['game', 'Game'], ['legal', 'Legal'], ['contact', 'Contact']];
 function footerHtml(ga) {
-  const links = nav.footer.filter(i => i.enabled !== false).map(i => `<li><a href="${i.href}">${esc(i.label)}</a></li>`).join('') +
-    (ga.enabled ? '<li hidden><button class="linkbtn" type="button" data-cookie-settings>Cookie settings</button></li>' : '');
-  const crew = ['mochi', 'biscuit', 'ember', 'pip', 'quack'].map((id, i) => `<img class="crew c${i}" src="/img/pets/${id}.webp" alt="" width="64" height="64" loading="lazy" decoding="async">`).join('');
-  return `<footer class="site-footer">
-<div class="runner" id="runner" aria-hidden="true">
-<div class="scene"><img class="hero" src="/img/hero-idle.webp" alt="" width="46" height="80" loading="lazy" decoding="async">${crew}</div>
-<canvas class="runner-canvas"></canvas>
-</div>
-<section class="final wrap" aria-labelledby="h-final">
+  const li = (href, label) => `<li><a href="${href}">${esc(label)}</a></li>`;
+  const local = g => nav.footer.filter(i => i.enabled !== false && i.group === g).map(i => li(i.href, i.label)).join('');
+  const lists = {
+    game: li(site.playUrl, 'Play free') + local('game'),
+    legal: local('legal') + (ga.enabled ? '<li hidden><button class="linkbtn" type="button" data-cookie-settings>Cookie settings</button></li>' : ''),
+    contact: li('mailto:' + site.email, site.email),
+  };
+  const cols = FOOT_GROUPS.map(([g, label]) => `<div class="foot-col fc-${g}"><h2 class="foot-h">${label}</h2><ul>${lists[g]}</ul></div>`).join('\n');
+  return `<footer class="site-footer" id="site-footer">
+<picture class="foot-poster" aria-hidden="true"><source media="(max-width: 859px)" srcset="/world/posters/footer-portrait.webp" width="750" height="1334"><img src="/world/posters/footer.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
+<section class="final" aria-labelledby="h-final">
 <h2 id="h-final">Come back inside.</h2>
 <p>Free, in your browser, on your phone or your computer.</p>
 <p><a class="btn primary big" href="${site.playUrl}">Play free in your browser</a></p>
 </section>
-<div class="wrap foot-grid">
-<div><a class="brand" href="/"><img src="/img/logo-96.webp" alt="" width="36" height="36"><span>Fluffstead</span></a>
-<p>${esc(site.tagline)}</p></div>
-<nav aria-label="Footer"><ul>${links}<li><a href="mailto:${site.email}">Contact: ${site.email}</a></li></ul></nav>
-<p class="ai">${esc(site.aiSentence)}</p>
+<div class="foot-links">
+<nav class="foot-nav" aria-label="Footer">
+${cols}
+</nav>
+<p class="foot-fine"><span>&copy; ${new Date().getFullYear()} Fluffstead</span> <span class="ai">${esc(site.aiSentence)}</span></p>
 </div>
 </footer>`;
 }

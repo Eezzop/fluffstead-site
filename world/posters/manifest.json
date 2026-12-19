@@ -193,6 +193,34 @@
    "quality": 86,
    "drawCalls": 95,
    "triangles": 111034
+  },
+  {
+   "file": "footer.webp",
+   "section": "footer",
+   "w": 1600,
+   "h": 900,
+   "safeArea": {
+    "top": 300,
+    "bottom": 180
+   },
+   "bytes": 66030,
+   "quality": 86,
+   "drawCalls": 90,
+   "triangles": 90416
+  },
+  {
+   "file": "footer-portrait.webp",
+   "section": "footer",
+   "w": 750,
+   "h": 1334,
+   "safeArea": {
+    "top": 370,
+    "bottom": 480
+   },
+   "bytes": 37606,
+   "quality": 86,
+   "drawCalls": 85,
+   "triangles": 86360
   }
  ]
 }

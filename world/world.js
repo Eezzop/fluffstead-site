@@ -3,14 +3,17 @@
 //   createWorld(canvas, {quality, reducedMotion}) -> {ready, setProgress(p), setSection(i), pointer(x, y), setMusic(on), resize(), dispose()}
 // Extras: stats(), cycleOutfit(), collectionAnchors(), complete (Promise: every model placed), renderAt(s) (deterministic still frame).
 // Story time s = 7p: s = i is the keyframe (and poster) of section i. See README.md for the full API and the budgets.
+// Closing scene: setFooter(true) switches the same world to the dusk plaza where a few pets wander (the site's footer shows it through
+// its transparent background); setActive(false) pauses the loop while the canvas is covered by opaque page content.
 import * as THREE from './src/three.js';
 import {patchChunks, FOW, CLOUD, FOG_REF_DIST, lambert} from './src/materials.js';
 import {Models, mergePet} from './src/models.js';
-import {SECTIONS, LAST, progressToS, sToProgress, sectionAt, cameraAt, todAt, reveal, EGG, LINEUP, DRESS, GRID, gridPos, BUILDINGS, groundLevel, STEP} from './src/story.js';
+import {SECTIONS, LAST, progressToS, sToProgress, sectionAt, cameraAt, todAt, reveal, EGG, LINEUP, DRESS, GRID, gridPos, BUILDINGS, groundLevel, STEP, FOOTER_KEY, FOOTER_LOOK, TOD} from './src/story.js';
+import {createWander, groundY} from './src/footer-motion.js';
 import {buildSky, buildGround, wallPlan, lanternPlan, fencePlan, scatterPlan, instanced, buildDiscs, heightAt} from './src/scene.js';
 import {Egg, Pet, Sparkles, Fireflies, easeOutBack} from './src/actors.js';
 import {buildHouse, GLOW_MAT} from './src/buildings.js';
-import {SPECIES, STAR, STAGE_SCALE, STAGE_NAMES, LOOKS, petFile} from './src/catalog.js';
+import {SPECIES, STAR, STAGE_SCALE, STAGE_NAMES, LOOKS, petFile, FOOTER_CREW, FOOTER_HAT} from './src/catalog.js';
 import {clamp, lerp, smoothstep} from './src/util.js';
 
 export {SECTIONS, progressToS, sToProgress, STAGE_NAMES};
@@ -21,7 +24,7 @@ export const QUALITY = {
   medium: {dpr: 1.5, aa: true, shadow: 1024, every: 2, fireflies: 32, stars: 120, fps: 60},
   high: {dpr: 2, aa: true, shadow: 2048, every: 1, fireflies: 48, stars: 160, fps: 60},
 };
-const ADULT = 0.66, COLLECT = 0.78, D2R = Math.PI / 180;
+const ADULT = 0.66, COLLECT = 0.78, CREW = 0.56, D2R = Math.PI / 180, WANDER_SEED = 20261219, FOOTER_STILL_T = 7;
 const SILHOUETTE = new THREE.Color('#3a4266'), LIGHT_UP = new THREE.Color('#ffe6a8');
 
 /** True when a WebGL2 context can be created (three r187 needs WebGL2). Uses a throwaway canvas. */
@@ -32,7 +35,7 @@ export function webglAvailable(){
 function deadWorld(err){
   const ready = Promise.reject(err); ready.catch(() => {});
   const no = () => {};
-  return {ready, complete: ready, failed: true, setProgress: no, setSection: no, setSafeArea: no, pointer: no, setMusic: () => Promise.resolve(false), onMusicChange: () => no, musicOn: false, resize: no, dispose: no, stats: () => null, cycleOutfit: no, collectionAnchors: () => [], renderAt: no};
+  return {ready, complete: ready, failed: true, setProgress: no, setSection: no, setSafeArea: no, setFooter: no, setActive: no, pointer: no, setMusic: () => Promise.resolve(false), onMusicChange: () => no, musicOn: false, resize: no, dispose: no, stats: () => null, cycleOutfit: no, collectionAnchors: () => [], renderAt: no};
 }
 
 export function createWorld(canvas, opts = {}){
@@ -57,7 +60,7 @@ export function createWorld(canvas, opts = {}){
 
   /* ------------------------------------------------------------ state */
   const st = {sGoal: 0, s: 0, progressSet: false, px: 0, py: 0, ppx: 0, ppy: 0, vel: 0, outfit: null, lookIdx: -1, frame: 0, running: false, raf: 0, last: 0,
-    disposed: false, todS: -1, fps: 60, cpu: 0, calls: 0, tris: 0, mainCalls: 0, shadowCalls: 0, w: 1, h: 1, err: null, clock: 0};
+    disposed: false, todS: -1, fps: 60, cpu: 0, calls: 0, tris: 0, mainCalls: 0, shadowCalls: 0, w: 1, h: 1, err: null, clock: 0, footer: false, active: true};
   const base = new URL('./assets/', import.meta.url).href, models = new Models(base);
   const sparkles = new Sparkles(64); scene.add(sparkles.mesh);
   const egg = new Egg(); egg.group.position.set(EGG[0], .16, EGG[1]); scene.add(egg.group);
@@ -67,6 +70,8 @@ export function createWorld(canvas, opts = {}){
   const bld = [];       // {obj, a (appear s), x, z, popped}
   const lineup = [];    // Pet per stage
   const collection = []; // {pet, mat, i}
+  const crew = [];       // closing scene: Pet per FOOTER_CREW entry, driven by `wander`
+  let wander = createWander(FOOTER_CREW.length, {seed: WANDER_SEED});
   let dress = null, windMix = null, clouds = null;
   const accEntries = new Map();
   scene.add(buildGround());
@@ -124,6 +129,13 @@ export function createWorld(canvas, opts = {}){
       pet.group.position.set(x, 2 * STEP, z); pet.group.rotation.y = (i % 5 - 2) * -.08; pet.group.traverse(o => { if(o.isMesh) o.castShadow = false; });
       pet.setPop(0); scene.add(pet.group); collection.push({pet, mat, i, id: SPECIES[i].id, name: SPECIES[i].name, lit: -1, waving: false});
     });
+    // closing scene crew: same files as the collection (already loaded), real materials, the star wears its crown
+    FOOTER_CREW.forEach((id, k) => {
+      const e = entries[SPECIES.findIndex(s => s.id === id)]; if(!e) return;
+      const p = new Pet(models.instance(e, 'max', id === STAR ? ADULT : CREW), id, {phase: k * .53});
+      if(id === STAR && accEntries.get(FOOTER_HAT)){ const hat = models.accessory(accEntries.get(FOOTER_HAT)); hat.userData.id = FOOTER_HAT; p.setAccessory('hat', hat); }
+      p.group.visible = false; scene.add(p.group); crew.push(p);
+    });
     if(st.renderOnDemand) frame(0);
   }
 
@@ -131,8 +143,9 @@ export function createWorld(canvas, opts = {}){
   const L = {}, sunDir = new THREE.Vector3(), tmpC = new THREE.Color(), glass = new THREE.Color('#9fb7c4'), warm = new THREE.Color('#ffd28a'), right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3();
   const mtx = new THREE.Matrix4(), qid = new THREE.Quaternion(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
 
-  function applyLook(s){
-    if(Math.abs(s - st.todS) < 1e-4) return false; st.todS = s; Object.assign(L, todAt(s));
+  function applyLook(s, look){
+    const key = look ? -10 : s;
+    if(Math.abs(key - st.todS) < 1e-4) return false; st.todS = key; Object.assign(L, look || todAt(s));
     const az = L.az * D2R, el = L.el * D2R; sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     sun.color.set(L.sun); sun.intensity = L.sunI; hemi.color.set(L.sky); hemi.groundColor.set(L.ground); hemi.intensity = L.hemiI; fill.color.set(L.fill); fill.intensity = L.fillI;
     fog.color.set(L.fog); scene.background.set(L.fog); renderer.toneMappingExposure = L.exposure; FOW.uFowColor.value.set(L.fog);
@@ -156,10 +169,10 @@ export function createWorld(canvas, opts = {}){
   }
 
   function update(dt, still){
-    const s = st.s;
-    applyLook(s);
+    const foot = st.footer, s = foot ? LAST : st.s;   // the closing scene shows the finished ranch (every reveal done)
+    applyLook(s, foot ? TOD[FOOTER_LOOK] : null);
     // camera: keyframe spline + pointer parallax, framing shift (text side) by aspect
-    const c = st.debugCam ? Object.assign(cameraAt(s), st.debugCam) : cameraAt(s), aspect = st.w / st.h, sa = st.safe;
+    const c0 = foot ? FOOTER_KEY : cameraAt(s), c = st.debugCam ? Object.assign({}, c0, st.debugCam) : c0, aspect = st.w / st.h, sa = st.safe;
     // the safe area (part of the canvas not covered by page UI) behaves like a screen of its own: its aspect drives the portrait rules
     const sw = sa ? Math.max(40, st.w - sa.left - sa.right) : st.w, sh = sa ? Math.max(40, st.h - sa.top - sa.bottom) : st.h, ae = sw / sh;
     const portrait = clamp((1.05 - ae) / .3, 0, 1), dolly = lerp(1, c.pd || 1, portrait);
@@ -196,7 +209,7 @@ export function createWorld(canvas, opts = {}){
     lineup.forEach((p, k) => { const kk = reveal.stage(s, k); if(!still && kk > .5 && p.pop <= .5) sparkles.burst(p.group.position.x, p.group.position.y, p.group.position.z, .35, 9); p.setPop(s > 4.7 ? 0 : kk); });
     // dress
     if(dress){
-      dress.group.visible = s > 1.9;
+      dress.group.visible = s > 1.9 && !foot;
       const idx = st.outfit != null ? st.outfit : reveal.outfit(s, LOOKS.length);
       if(idx !== st.lookIdx){ const first = st.lookIdx < 0; st.lookIdx = idx; wear(LOOKS[idx], !first && !still); }
       dress.play(reveal.wave(s) ? 'Happy' : reveal.nap(s) ? 'Sleep' : 'Idle', still ? 0 : .5);
@@ -207,20 +220,28 @@ export function createWorld(canvas, opts = {}){
     // collection: silhouettes appear, then light up one by one, then everyone waves
     const cv = reveal.collection(s);
     for(const c2 of collection){
-      c2.pet.setPop(cv); if(cv <= 0) continue;
+      c2.pet.setPop(foot ? 0 : cv); if(cv <= 0 || foot) continue;
       const lt = reveal.lit(s, c2.i);
       if(Math.abs(lt - c2.lit) > 1e-3){ c2.lit = lt; c2.mat.color.setRGB(lt, lt, lt); c2.mat.emissive.copy(SILHOUETTE).multiplyScalar(1 - lt).add(tmpC.copy(LIGHT_UP).multiplyScalar(Math.sin(lt * Math.PI) * .45)); }
       const wave = reveal.wave(s); if(wave !== c2.waving){ c2.waving = wave; c2.pet.play(wave ? 'Happy' : 'Idle', still ? 0 : .4); }
     }
     // blob shadows under every pet on screen (no shadow-map cost)
     let nb = 0; const blob = (p, r) => { if(!p.group.visible || nb >= 40) return; const sc = p.group.scale.x; blobs.setMatrixAt(nb++, mtx.compose(v3.set(p.group.position.x, p.group.position.y + .015, p.group.position.z), qid, sc3.set(r * sc, 1, r * sc))); };
+    // closing scene: the crew wanders on the plaza (Walk / Idle / Happy follow the planner)
+    for(const p of crew) p.group.visible = foot;
+    if(foot && crew.length){
+      const ws = still ? wander.pets : wander.step(dt);
+      ws.forEach((w, k) => { const p = crew[k]; if(!p) return; p.group.position.set(w.x, groundY(w.x, w.z), w.z); p.group.rotation.y = w.yaw;
+        p.play(w.mode === 'walk' ? 'Walk' : w.mode === 'happy' ? 'Happy' : 'Idle', still ? 0 : .3);
+        if(p.cur) p.cur.timeScale = w.mode === 'walk' ? clamp(w.speed / .34, .45, 1.4) : 1; });
+    }
     for(const c2 of collection) blob(c2.pet, .7);
-    if(!Q.shadow){ lineup.forEach((p, k) => blob(p, .7 * STAGE_SCALE[k])); if(dress) blob(dress, .7); }
+    if(!Q.shadow){ lineup.forEach((p, k) => blob(p, .7 * STAGE_SCALE[k])); if(dress) blob(dress, .7); for(const p of crew) blob(p, .62); }
     blobs.count = nb; blobs.instanceMatrix.needsUpdate = true;
     // fireflies, sparkles, animation
-    flies.update(dt, reveal.fireflies(s), still);
+    flies.update(dt, foot ? .85 : reveal.fireflies(s), still);
     sparkles.update(still ? 1 : dt);
-    const all = [...lineup, ...collection.map(c2 => c2.pet)]; if(dress) all.push(dress);
+    const all = [...lineup, ...collection.map(c2 => c2.pet), ...crew]; if(dress) all.push(dress);
     if(still){ all.forEach((p, i) => { p.mixer.setTime(.4 + i * .37); }); if(windMix) windMix.setTime(1.2); }
     else { all.forEach(p => p.update(dt)); if(windMix) windMix.update(dt); }
     // shadows: refit around what the camera looks at, refresh at the tier cadence
@@ -263,10 +284,10 @@ export function createWorld(canvas, opts = {}){
   }
   const start = () => { if(st.running || st.disposed || reduced || capture) return; st.running = true; st.last = 0; st.raf = requestAnimationFrame(loop); };
   const stop = () => { st.running = false; cancelAnimationFrame(st.raf); };
-  const onVis = () => { if(document.hidden) stop(); else start(); };
+  const onVis = () => { if(document.hidden) stop(); else if(st.active) start(); };
   document.addEventListener('visibilitychange', onVis);
   const onLost = e => { e.preventDefault(); stop(); if(opts.onContextLost) opts.onContextLost(); };
-  const onRestored = () => { st.todS = -1; if(reduced || capture) frame(0); else start(); };
+  const onRestored = () => { st.todS = -1; if(reduced || capture) frame(0); else if(st.active) start(); };
   canvas.addEventListener('webglcontextlost', onLost); canvas.addEventListener('webglcontextrestored', onRestored);
 
   function resize(){
@@ -302,7 +323,7 @@ export function createWorld(canvas, opts = {}){
     if(st.disposed) throw new Error('world: disposed');
     st.todS = -1; frame(0, true);
     if(renderer.compileAsync) await renderer.compileAsync(scene, camera);
-    start();
+    if(st.active) start();
     return {sections: SECTION_COUNT, quality: qName};
   })();
   ready.catch(e => { st.err = e; });
@@ -324,6 +345,16 @@ export function createWorld(canvas, opts = {}){
       const n = v => Math.max(0, +v || 0), s2 = a && {top: n(a.top), bottom: n(a.bottom), left: n(a.left), right: n(a.right)};
       st.safe = s2 && (s2.top + s2.bottom + s2.left + s2.right) > 0 ? s2 : null; if(reduced || capture) frame(0);
     },
+    /**
+     * The closing scene (the site's footer): true = the dusk plaza where the crew wanders, false = back to the story at the current progress.
+     * Switches at once (no damping): call it while the canvas is covered or just being uncovered. The safe area still applies.
+     */
+    setFooter(on){ on = !!on; if(on === st.footer) return; st.footer = on; st.todS = -1; if(reduced || capture) frame(0); },
+    /** false = stop rendering (the canvas is hidden behind opaque page content), true = run again. Reduced motion never runs a loop. */
+    setActive(on){ st.active = on !== false; if(st.active){ if(!document.hidden) start(); } else stop(); },
+    /** Capture/tests only: deterministic closing-scene still after t seconds of wandering (t = 7 by default, the poster). */
+    renderFooterAt(t = FOOTER_STILL_T){ wander = createWander(FOOTER_CREW.length, {seed: WANDER_SEED}); const n = Math.round(clamp(+t || 0, 0, 600) * 30); for(let i = 0; i < n; i++) wander.step(1 / 30);
+      st.footer = true; st.todS = -1; crew.forEach((p, k) => { const w = wander.pets[k]; p.play(w.mode === 'walk' ? 'Walk' : w.mode === 'happy' ? 'Happy' : 'Idle', 0); }); frame(0, true); },
     /** i: section index 0..7. Used when the site has no continuous progress (and in reduced motion: jump to the section's still). */
     setSection(i){ const s = clamp(Math.round(+i || 0), 0, LAST); if(!st.progressSet || reduced){ st.sGoal = s; if(reduced || capture) frame(0); } },
     /** x, y in -1..1 (0 = centre of the canvas). Tiny camera parallax + egg wobble. Ignored in reduced motion. */
@@ -339,12 +370,12 @@ export function createWorld(canvas, opts = {}){
     /** Screen positions (CSS px) of the 25 collection pets, for name tags on hover. */
     collectionAnchors(){ return collection.map(c2 => { const p = c2.pet.group.position, v = v3.set(p.x, p.y + .9, p.z).project(camera); return {id: c2.id, name: c2.name, x: (v.x + 1) / 2 * st.w, y: (1 - v.y) / 2 * st.h, visible: c2.pet.group.visible && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, lit: c2.lit}; }); },
     /** Deterministic still at story time s (posters, tests). */
-    renderAt(s){ st.sGoal = st.s = clamp(+s || 0, 0, LAST); st.todS = -1; frame(0, true); },
+    renderAt(s){ st.footer = false; st.sGoal = st.s = clamp(+s || 0, 0, LAST); st.todS = -1; frame(0, true); },
     /** Capture/debug only: override the camera ({pos, tgt, fov, lx: 0, py: 0}) or null to return to the story path. */
     debugView(v){ if(capture) st.debugCam = v || null; },
     /** Capture/debug only: the scene and the dressed pet (numeric checks in tools/). */
     debugScene(){ return capture ? {scene, dress, lineup, collection, camera} : null; },
-    stats(){ return {section: sectionAt(st.s), s: +st.s.toFixed(3), frames: st.frame, subject: st.subject, safeArea: st.safe, calls: st.calls, triangles: st.tris, cpuMs: +st.cpu.toFixed(2), fps: Math.round(st.fps), quality: qName, shadowMap: Q.shadow, pixelRatio: renderer.getPixelRatio(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: (renderer.info.programs || []).length}; },
+    stats(){ return {section: sectionAt(st.s), s: +st.s.toFixed(3), footer: st.footer, active: st.active, running: st.running, crew: crew.length, frames: st.frame, subject: st.subject, safeArea: st.safe, calls: st.calls, triangles: st.tris, cpuMs: +st.cpu.toFixed(2), fps: Math.round(st.fps), quality: qName, shadowMap: Q.shadow, pixelRatio: renderer.getPixelRatio(), geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: (renderer.info.programs || []).length}; },
     dispose(){
       if(st.disposed) return; st.disposed = true; stop();
       document.removeEventListener('visibilitychange', onVis); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onRestored);

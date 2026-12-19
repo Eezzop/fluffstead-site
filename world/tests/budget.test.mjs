@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ASSET_FILES, FOOTER_PET, FOOTER_HAT} from '../src/catalog.js';
+import {ASSET_FILES, FOOTER_PET, FOOTER_HAT, FOOTER_CREW} from '../src/catalog.js';
 import {readGlb} from '../tools/build-assets.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), A = path.join(ROOT, 'assets'), P = path.join(ROOT, 'posters');
@@ -35,6 +35,11 @@ await test(`footer runner extra bytes <= ${BUDGET.footerExtraBytes / 1000} KB (i
   assert.ok(bytes <= BUDGET.footerExtraBytes);
 });
 
+await test('closing scene: the crew keep their Walk clip (the only bytes it adds to the models, < 4 KB a pet)', () => {
+  const m = JSON.parse(fs.readFileSync(path.join(A, 'manifest.json'), 'utf8'));
+  for(const id of FOOTER_CREW){ const e = m.files[`${id}.glb`]; assert.ok(e && e.clips.includes('Walk'), id + ' Walk clip'); }
+});
+
 /** WebP canvas size from the RIFF header (VP8 / VP8L / VP8X). */
 function webpSize(buf){
   assert.equal(buf.toString('ascii', 0, 4), 'RIFF'); assert.equal(buf.toString('ascii', 8, 12), 'WEBP');
@@ -49,6 +54,9 @@ await test(`16 posters: 1600x900 + 750x1334 WebP, each < ${BUDGET.posterBytes / 
     assert.ok(b.length < BUDGET.posterBytes, `${i}${suf}.webp is ${b.length} bytes`); assert.deepEqual(webpSize(b), [w, h], `${i}${suf}.webp size`);
   }
   assert.ok(fs.existsSync(path.join(P, 'CONTACT.png')), 'posters/CONTACT.png');
+  for(const [f, w, h] of [['footer.webp', 1600, 900], ['footer-portrait.webp', 750, 1334]]){   // the closing scene still (site footer)
+    const b = fs.readFileSync(path.join(P, f)); assert.ok(b.length < BUDGET.posterBytes, `${f} is ${b.length} bytes`); assert.deepEqual(webpSize(b), [w, h], f + ' size');
+  }
 });
 
 console.log(`\n  budget tests OK: ${passed} passed`);

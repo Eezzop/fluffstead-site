@@ -51,6 +51,11 @@ export const KEYS = [
   {s: 7,    pos: [8.6, 5.6, 2.2],    tgt: [-0.8, 1.2, -12.4], fov: 36, lx: .05, py: .04, pd: 1.1},
 ];
 
+/** The closing scene (world.setFooter): the stone plaza of the meadow at dusk, seen from the south over the path, lanterns lit, the village
+ *  glowing on the terrace behind. Same fields as KEYS; subj = centre of the plaza (the site frames it between its CTA card and its links). */
+export const FOOTER_KEY = {pos: [1.3, 4.0, 7.7], tgt: [0, .25, 1.0], fov: 24, lx: 0, py: 0, pd: 1.15, subj: [0, .3, 1.2]};
+export const FOOTER_LOOK = 'dusk';
+
 /** Uniform Catmull-Rom (tension 0.5) through the KEYS values `f`, evaluated at story time s. Monotone keys in s. */
 export function keyAt(s, f, keys = KEYS){
   s = clamp(s, keys[0].s, keys[keys.length - 1].s);

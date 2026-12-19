@@ -1,6 +1,8 @@
 // Home page controller.
 // Modes: "poster mode" (default: a normal page with a still image per beat; no-JS, reduced motion, no WebGL,
 // slow device, world missing) and "stage mode" (a fixed canvas with the 3D world behind native scrolling).
+// The footer is the closing scene of the same stage: its background is transparent in stage mode and the world switches to its dusk
+// plaza (world.setFooter) while the footer is on screen; the world is paused (world.setActive) while opaque content covers it.
 import './nav.js';
 import { createStory, stageIndex, safeArea } from './story.js';
 import { createWorld as createStubWorld } from './world-stub.js';
@@ -124,12 +126,15 @@ async function startStage() {
   } catch (e) { revert('createWorld threw'); return; }
   if (world.stub) { revert(''); return; }
 
-  let section = 0, lastSafe = '';
+  let section = 0, lastSafe = '', footOn = false;
+  const footer = document.getElementById('site-footer');
   const pushSafe = () => {
     if (typeof world.setSafeArea !== 'function') return;
-    const hdr = document.querySelector('.site-header .bar')?.offsetHeight || 64;
-    const p = beats[section]?.querySelector('.panel');
-    const a = safeArea(p ? { t: p.offsetTop, l: p.offsetLeft, w: p.offsetWidth, h: p.offsetHeight } : null, innerWidth, innerHeight, hdr), key = JSON.stringify(a);
+    const a = footOn ? footerSafe(footer) : (() => {
+      const hdr = document.querySelector('.site-header .bar')?.offsetHeight || 64;
+      const p = beats[section]?.querySelector('.panel');
+      return safeArea(p ? { t: p.offsetTop, l: p.offsetLeft, w: p.offsetWidth, h: p.offsetHeight } : null, innerWidth, innerHeight, hdr);
+    })(), key = JSON.stringify(a);
     if (key !== lastSafe) { lastSafe = key; try { world.setSafeArea(a); } catch {} }
   };
   document.fonts?.ready.then(pushSafe);
@@ -158,6 +163,8 @@ async function startStage() {
   addEventListener('resize', onResize);
   cleanup.push(() => { removeEventListener('pointermove', onMove); removeEventListener('resize', onResize); });
   addEventListener('pagehide', () => { try { world.dispose(); } catch {} }, { once: true });
+
+  watchStageViews(world, footer, on => { footOn = on; pushSafe(); }, cleanup);
 
   if (musicBtn) {
     const use = musicBtn.querySelector('use'), label = musicBtn.querySelector('span');
@@ -193,39 +200,37 @@ function startProgressOnly() {
   });
 }
 
-// Footer runner: a live canvas from world.createFooterRunner(canvas, opts) when the world provides it, else the still scene stays.
-// It loads only when the footer is near the screen and is paused while off-screen.
-async function startRunner() {
-  const el = document.getElementById('runner');
-  const canvas = el?.querySelector('canvas');
-  if (!el || !canvas) return;
-  let runner, mod;
-  try { mod = await getWorldModule(); } catch { return; }
-  if (!mod || typeof mod.createFooterRunner !== 'function') return;
-  try { runner = mod.createFooterRunner(canvas, { quality: qualityHint(), reducedMotion: false }); } catch (e) { console.warn('footer runner off: ' + (e && e.message)); return; }
-  if (!runner) return;
-  try { await Promise.race([runner.ready || Promise.resolve(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000))]); }
-  catch (e) { console.warn('footer runner off: ' + (e && e.message)); try { runner.dispose?.(); } catch {} return; }
-  el.classList.add('live');
-  const setActive = on => {
-    if (typeof runner.setActive === 'function') runner.setActive(on);
-    else if (on) (runner.resume || runner.start)?.call(runner);
-    else (runner.pause || runner.stop)?.call(runner);
-  };
-  const vis = new IntersectionObserver(es => es.forEach(e => setActive(e.isIntersecting)), { threshold: 0.01 });
-  vis.observe(el);
-  document.addEventListener('visibilitychange', () => setActive(!document.hidden && el.getBoundingClientRect().top < innerHeight));
-  addEventListener('pagehide', () => { try { runner.dispose?.(); } catch {} }, { once: true });
+// The free band of the closing scene, between the CTA card and the links panel, as the world's safe area. Measured from the footer's
+// resting position (scrolled to the very end: its bottom on the viewport bottom), so it does not move while scrolling in.
+function footerSafe(footer) {
+  const card = footer?.querySelector('.final'), links = footer?.querySelector('.foot-links');
+  if (!card || !links) return null;
+  const rest = Math.max(0, footer.offsetHeight - innerHeight), pad = 8;
+  const top = Math.max(0, card.offsetTop + card.offsetHeight - rest + pad), bottom = Math.max(0, innerHeight - (links.offsetTop - rest) + pad);
+  return top + bottom < innerHeight - 80 ? { top, bottom, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 };
 }
-function watchRunner() {
-  const el = document.getElementById('runner');
-  if (!el || reduced || !(webgl2Available() || globalThis.__FLUFFSTEAD_TEST_WORLD__)) return;
-  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); startRunner(); } }, { rootMargin: '300px 0px' });
-  io.observe(el);
+
+// Which part of the stage is visible: the story (beats), the footer (closing scene) or neither (the opaque "after" content covers it).
+// Footer mode switches only while the story is off screen, so the change is never seen; the loop pauses while nothing shows the stage.
+function watchStageViews(world, footer, onFooter, cleanup) {
+  const story = document.getElementById('story');
+  if (!story || !footer || typeof world.setFooter !== 'function') return;   // without it the footer keeps its poster still
+  html.classList.add('foot-live');
+  cleanup.push(() => html.classList.remove('foot-live'));
+  const vis = { story: true, footer: false };
+  let footOn = false, active = true;
+  const apply = () => {
+    const on = vis.footer && !vis.story;
+    if (on !== footOn) { footOn = on; try { world.setFooter(on); } catch {} onFooter(on); }
+    const act = vis.story || vis.footer;
+    if (act !== active && typeof world.setActive === 'function') { active = act; try { world.setActive(act); } catch {} }
+  };
+  const io = new IntersectionObserver(es => { es.forEach(e => { vis[e.target === footer ? 'footer' : 'story'] = e.isIntersecting; }); apply(); });
+  io.observe(story); io.observe(footer);
+  cleanup.push(() => io.disconnect());
 }
 
 if (!reduced) {
-  watchRunner();
   setupReveal();
   startProgressOnly();
   if (webgl2Available() || globalThis.__FLUFFSTEAD_TEST_WORLD__) {

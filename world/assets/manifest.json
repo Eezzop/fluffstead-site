@@ -70,22 +70,24 @@
   },
   "nibbles.glb": {
    "from": "pets/nibbles.glb",
-   "bytes": 54868,
+   "bytes": 56604,
    "srcBytes": 57912,
    "tris": 660,
    "clips": [
     "Idle",
+    "Walk",
     "Sleep",
     "Happy"
    ]
   },
   "pip.glb": {
    "from": "pets/pip.glb",
-   "bytes": 56524,
+   "bytes": 59008,
    "srcBytes": 61168,
    "tris": 620,
    "clips": [
     "Idle",
+    "Walk",
     "Sleep",
     "Happy"
    ]
@@ -103,11 +105,12 @@
   },
   "mochi.glb": {
    "from": "pets/mochi.glb",
-   "bytes": 57512,
+   "bytes": 59252,
    "srcBytes": 60932,
    "tris": 700,
    "clips": [
     "Idle",
+    "Walk",
     "Sleep",
     "Happy"
    ]
@@ -125,11 +128,12 @@
   },
   "quack.glb": {
    "from": "pets/quack.glb",
-   "bytes": 60948,
+   "bytes": 63060,
    "srcBytes": 65596,
    "tris": 700,
    "clips": [
     "Idle",
+    "Walk",
     "Sleep",
     "Happy"
    ]
@@ -558,6 +562,6 @@
    "clips": []
   }
  },
- "totalBytes": 3333568,
+ "totalBytes": 3341640,
  "totalTris": 45376
 }

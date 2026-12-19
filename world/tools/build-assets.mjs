@@ -21,9 +21,10 @@ const OUT = path.join(WORLD, 'assets');
 import {ASSET_FILES} from '../src/catalog.js';
 
 const KEEP_CLIPS = {pets: ['Idle', 'Happy', 'Sleep'], ranch: ['Spin'], env: [], accessories: []};
-/** The footer runner's pet also keeps its Walk clip (it runs). */
-import {FOOTER_PET} from '../src/catalog.js';
-const clipsFor = (kind, name) => kind === 'pets' && name === FOOTER_PET + '.glb' ? [...KEEP_CLIPS.pets, 'Walk'] : KEEP_CLIPS[kind] || [];
+/** The pets of the footer scene (the runner's pet and the closing-scene crew) also keep their Walk clip (they wander). */
+import {FOOTER_PET, FOOTER_CREW} from '../src/catalog.js';
+const WALKERS = new Set([FOOTER_PET, ...FOOTER_CREW].map(p => p + '.glb'));
+const clipsFor = (kind, name) => kind === 'pets' && WALKERS.has(name) ? [...KEEP_CLIPS.pets, 'Walk'] : KEEP_CLIPS[kind] || [];
 const NCOMP = {SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16};
 
 export function readGlb(buf){

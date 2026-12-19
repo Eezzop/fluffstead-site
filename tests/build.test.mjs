@@ -286,12 +286,62 @@ test('header logo is the egg avatar; favicons exist; old game icon is gone', () 
   for (const f of htmlFiles()) assert.ok(!read(f).includes('icon.svg'), f);
 });
 
-test('footer: still runner scene, big final CTA, links, AI sentence, contact', () => {
+test('footer: closing scene (poster of the world, final CTA card, grouped links over it), AI sentence, contact, no social', () => {
   for (const f of htmlFiles()) {
-    const html = read(f);
-    assert.ok(/<div class="runner" id="runner" aria-hidden="true">/.test(html) && /<canvas class="runner-canvas">/.test(html), 'runner scene ' + relative(DIST, f));
-    assert.ok(/<a class="btn primary big" href="https:\/\/play\.fluffstead\.com">Play free in your browser<\/a>/.test(html), 'final CTA ' + relative(DIST, f));
-    assert.ok(html.includes('mailto:support@fluffstead.com') && html.includes('AI-assisted'));
+    const html = read(f), name = relative(DIST, f);
+    const foot = html.match(/<footer class="site-footer" id="site-footer">([\s\S]*?)<\/footer>/)?.[1];
+    assert.ok(foot, 'closing-scene footer in ' + name);
+    // the world: the same scene as a poster still (portrait on phones), decorative, lazy; the home page shows the live world through it
+    assert.match(foot, /^\s*<picture class="foot-poster" aria-hidden="true"><source media="\(max-width: 859px\)" srcset="\/world\/posters\/footer-portrait\.webp"[^>]*><img src="\/world\/posters\/footer\.webp" alt="" [^>]*loading="lazy"/, 'poster ' + name);
+    for (const p of ['footer.webp', 'footer-portrait.webp']) assert.ok(existsSync(join(DIST, 'world', 'posters', p)), p);
+    assert.ok(/<section class="final" aria-labelledby="h-final">\s*<h2 id="h-final">Come back inside\.<\/h2>/.test(foot), 'final card ' + name);
+    assert.ok(/<a class="btn primary big" href="https:\/\/play\.fluffstead\.com">Play free in your browser<\/a>/.test(foot), 'final CTA ' + name);
+    assert.ok(foot.indexOf('class="final"') < foot.indexOf('class="foot-links"'), 'CTA card first, links panel last');
+    // links: three short groups in one footer nav, every page links the same places
+    const fnav = foot.match(/<nav class="foot-nav" aria-label="Footer">([\s\S]*?)<\/nav>/)[1];
+    assert.deepEqual([...fnav.matchAll(/<h2 class="foot-h">([^<]+)<\/h2>/g)].map(m => m[1]), ['Game', 'Legal', 'Contact'], 'footer groups ' + name);
+    const links = [...fnav.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map(m => [m[1], m[2]]);
+    assert.deepEqual(links, [['https://play.fluffstead.com', 'Play free'], ['/pets/', 'Pets'], ['/how-to-play/', 'How to play'], ['/patch-notes/', 'Patch notes'], ['/faq/', 'FAQ'],
+      ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['mailto:support@fluffstead.com', 'support@fluffstead.com']], 'footer links ' + name);
+    for (const [, label] of links.slice(0, -1)) assert.ok(label.split(' ').length <= 3, 'short footer label: ' + label);
+    assert.match(foot, /<p class="foot-fine"><span>&copy; 20\d\d Fluffstead<\/span> <span class="ai">Art and models are made with AI-assisted tools and scripts\.<\/span><\/p>/, 'fine print ' + name);
+    assert.ok(!/youtube|tiktok|instagram|discord|twitter|x\.com|facebook/i.test(foot), 'no social links until the site allows external hosts');
+    assert.ok(!/analytics|google|measure/i.test(textOf(foot)), 'no analytics wording in the footer');
+    assert.ok(!/id="runner"|runner-canvas/.test(html), 'the separate runner canvas is gone: the footer shows the stage itself');
+  }
+  // the "Cookie settings" slot sits in the Legal group (owned by consent.js, hidden until it reveals it) and exists only when analytics is on
+  const legal = on => pageHtml(PAGES[0], on).match(/<div class="foot-col fc-legal">([\s\S]*?)<\/div>/)[1];
+  assert.ok(legal(ON).endsWith('<li hidden><button class="linkbtn" type="button" data-cookie-settings>Cookie settings</button></li></ul>'));
+  assert.ok(!legal(OFF).includes('Cookie settings'));
+});
+
+test('footer CSS: full-height scene, text on the world over an edge mist, 44px links, focus kept, live world only via html.foot-live, banner room', () => {
+  const css = read(join(ROOT, 'src', 'css', 'site.css'));
+  const block = css.slice(css.indexOf('/* footer */'), css.indexOf('/* end footer */'));
+  assert.ok(block.length > 500, 'delimited footer block exists');
+  assert.match(block, /\.site-footer \{[^}]*min-height: 100svh/, 'closes the page: at least one screen tall');
+  assert.match(block, /\.site-footer ul a, \.site-footer \.linkbtn \{[^}]*min-height: 44px; min-width: 44px/);
+  assert.ok(!/outline:\s*(0|none)/.test(block), 'footer keeps the global :focus-visible ring');
+  assert.ok(!/font-weight:\s*\d/.test(block), 'weights only via --w-* variables');
+  assert.match(block, /html\.foot-live \.site-footer \{ background: transparent; \}/, 'transparent only when the live world drives the footer');
+  assert.match(block, /body:has\(> \.consent\) \.site-footer \{[^}]*padding-bottom: (\d+)px/, 'room for the consent card');
+  assert.ok(Number(block.match(/body:has\(> \.consent\) \.site-footer \{[^}]*padding-bottom: (\d+)px/)[1]) >= 200, 'phone: the consent card (~180px) never covers the links');
+  assert.match(block, /@media \(prefers-reduced-motion: reduce\) \{ \.site-header \{ transition: none; \} \}/);
+  assert.match(block, /html\.foot-in \.site-header:not\(:focus-within\)/, 'the header comes back as soon as it has focus');
+  // no boxes: the text sits on the scene over a full-bleed cream mist that follows each text block; worst case = a black scene behind
+  assert.ok(!/clip-path|backdrop-filter/.test(block.slice(block.indexOf('.final'), block.indexOf('.site-footer ul {'))), 'no card or glass panel behind the CTA or the links');
+  assert.ok(!/var\(--dim\)/.test(block), 'footer text is --ink only (it sits on the scene)');
+  const v = n => css.match(new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{6})`))[1], hex = c => '#' + c.map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+  for (const sel of ['.final::before', '.foot-links::before']) {
+    const m = block.match(new RegExp(sel.replace(/[.:]/g, c => '\\' + c) + ' \\{[^}]*linear-gradient\\(\\d+deg, rgb\\((\\d+) (\\d+) (\\d+) \\/ ([\\d.]+)\\) 0 calc\\(100% - (\\d+)px\\)'));
+    assert.ok(m, sel + ' mist');
+    const [r, g, b, a] = m.slice(1, 5).map(Number);
+    assert.ok(a >= .8, sel + ' alpha ' + a);
+    for (const back of [[0, 0, 0], [43, 53, 99], [120, 140, 90], [200, 120, 80]]) {
+      const mist = hex([r, g, b].map((c, k) => c * a + back[k] * (1 - a)));
+      assert.ok(ratio(v('ink'), mist) >= 4.5, `ink on the ${sel} mist over ${back}: ${ratio(v('ink'), mist).toFixed(2)}`);
+      assert.ok(ratio(v('focus'), mist) >= 3, `focus ring on the ${sel} mist over ${back}: ${ratio(v('focus'), mist).toFixed(2)}`);
+    }
   }
 });
 
@@ -635,7 +685,7 @@ test('consent banner CSS: touch targets >= 44px, reduced motion respected, above
   assert.match(css, /\.consent-more \{[^}]*min-height: 44px/);
   assert.match(css, /\.consent-title \{[^}]*font-size: 1\.05rem/);
   assert.ok(!/\.consent \.btn\.primary|\.consent \.btn:(first|last|nth)/.test(css), 'Accept and Decline share one style');
-  assert.match(css, /\.site-footer \.linkbtn \{[^}]*min-height: 44px/);
+  assert.match(css, /\.site-footer ul a, \.site-footer \.linkbtn \{[^}]*min-height: 44px/);
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{ \.consent\.fade/);
   assert.match(css, /\.consent \{[^}]*position: fixed/);
   const z = Number(css.match(/\.consent \{[^}]*z-index: (\d+)/)[1]);
