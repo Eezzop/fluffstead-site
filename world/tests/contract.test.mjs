@@ -23,9 +23,9 @@ function returnedKeys(src, fnName){
 
 await test('createWorld returns the PITCH contract (+ extras), the WebGL-failure object has the same surface', () => {
   const src = read('world.js'), keys = returnedKeys(src, 'createWorld');
-  for(const k of ['ready', 'setProgress', 'setSection', 'setSafeArea', 'setFooter', 'setActive', 'pointer', 'setMusic', 'resize', 'dispose', 'onMusicChange', 'complete', 'stats', 'cycleOutfit', 'collectionAnchors', 'renderAt', 'renderFooterAt']) assert.ok(keys.has(k), 'missing ' + k);
+  for(const k of ['ready', 'setProgress', 'setSection', 'setSafeArea', 'setFooter', 'loadFooter', 'setActive', 'pointer', 'setMusic', 'resize', 'dispose', 'onMusicChange', 'complete', 'stats', 'cycleOutfit', 'collectionAnchors', 'renderAt', 'renderFooterAt']) assert.ok(keys.has(k), 'missing ' + k);
   const dead = src.slice(src.indexOf('function deadWorld'), src.indexOf('export function createWorld'));
-  for(const k of ['ready', 'setProgress', 'setSection', 'setSafeArea', 'setFooter', 'setActive', 'pointer', 'setMusic', 'onMusicChange', 'resize', 'dispose']) assert.ok(new RegExp(`\\b${k}\\b`).test(dead), 'dead world lacks ' + k);
+  for(const k of ['ready', 'setProgress', 'setSection', 'setSafeArea', 'setFooter', 'loadFooter', 'setActive', 'pointer', 'setMusic', 'onMusicChange', 'resize', 'dispose']) assert.ok(new RegExp(`\\b${k}\\b`).test(dead), 'dead world lacks ' + k);
   assert.ok(/Promise\.reject\(err\)/.test(dead) && /ready\.catch\(\(\) => \{\}\)/.test(dead), 'dead world rejects ready without an unhandled-rejection warning');
   assert.ok(/export function createWorld\(canvas, opts = \{\}\)/.test(src) && /quality/.test(src) && /reducedMotion/.test(src));
 });

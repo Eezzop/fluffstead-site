@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { safeArea } from '../src/js/story.js';
+import { judgeFrames, measureFrames, decideSpeed, describeSlow, median, pastScrollRatio, LIMIT_MS, HITCH_MS, SAMPLE_FRAMES, WARMUP_FRAMES, MIN_VALID } from '../src/js/guard.js'; // slow-device guard + footer lazy trigger
 import { renderEntry, build, buildPage, buildCsp, analyticsState, GA_CSP, weights, PAGES, site, nav, pets, patchNotes, patchNext, faq, importMapHash } from '../build.mjs';
 import { GA_MEASUREMENT_ID, GA_PLACEHOLDER, GA_ALLOWED_HOSTS, GAME_ANALYTICS_LIVE } from '../src/analytics.config.mjs';
 
@@ -198,7 +199,7 @@ test('every page: structure, SEO and wording rules', () => {
     assert.ok(!/\p{Extended_Pictographic}/u.test(text), 'no emoji in ' + name);
   }
   const foot = read(join(DIST, 'index.html'));
-  assert.ok(foot.includes('Art and models are made with AI-assisted tools and scripts.'));
+  assert.ok(!/AI-assisted/.test(foot.slice(foot.indexOf('<footer'))), 'the footer no longer carries the AI sentence (owner decision); FAQ, terms and llms.txt keep the honest wording');
   assert.ok(foot.includes('mailto:support@fluffstead.com'));
 });
 
@@ -325,7 +326,7 @@ test('header logo is the egg avatar; favicons exist; old game icon is gone', () 
   for (const f of htmlFiles()) assert.ok(!read(f).includes('icon.svg'), f);
 });
 
-test('footer: closing scene (poster of the world, final CTA card, grouped links over it), AI sentence, contact, no social', () => {
+test('footer: closing scene (poster of the world, final CTA card, grouped links over it), no AI sentence in the footer, contact, no social', () => {
   for (const f of htmlFiles()) {
     const html = read(f), name = relative(DIST, f);
     const foot = html.match(/<footer class="site-footer" id="site-footer">([\s\S]*?)<\/footer>/)?.[1];
@@ -343,7 +344,7 @@ test('footer: closing scene (poster of the world, final CTA card, grouped links 
     assert.deepEqual(links, [['https://play.fluffstead.com', 'Play free'], ['/pets/', 'Pets'], ['/how-to-play/', 'How to play'], ['/patch-notes/', 'Patch notes'], ['/faq/', 'FAQ'],
       ['/privacy/', 'Privacy'], ['/terms/', 'Terms'], ['mailto:support@fluffstead.com', 'support@fluffstead.com']], 'footer links ' + name);
     for (const [, label] of links.slice(0, -1)) assert.ok(label.split(' ').length <= 3, 'short footer label: ' + label);
-    assert.match(foot, /<p class="foot-fine"><span>&copy; 20\d\d Fluffstead<\/span> <span class="ai">Art and models are made with AI-assisted tools and scripts\.<\/span><\/p>/, 'fine print ' + name);
+    assert.match(foot, /<p class="foot-fine"><span>&copy; 20\d\d Fluffstead<\/span><\/p>/, 'fine print is the copyright line only ' + name);
     assert.ok(!/youtube|tiktok|instagram|discord|twitter|x\.com|facebook/i.test(foot), 'no social links until the site allows external hosts');
     assert.ok(!/analytics|google|measure/i.test(textOf(foot)), 'no analytics wording in the footer');
     assert.ok(!/id="runner"|runner-canvas/.test(html), 'the separate runner canvas is gone: the footer shows the stage itself');
@@ -756,4 +757,115 @@ test('consent banner CSS: touch targets >= 44px, reduced motion respected, above
   assert.ok(z > 40 && z < 100, 'above header (40), below skip link (100)');
   assert.ok(ratio('#4b4039', '#fffaf2') >= 4.5 && ratio('#3f6b4a', '#fffaf2') >= 4.5);
   assert.match(read(join(ROOT, 'src', 'js', 'consent.js')), /prefers-reduced-motion: reduce/);
+});
+
+// ---- slow-device guard (src/js/guard.js): median of valid frames, hitches dropped, visible tabs only, measured twice before giving up
+const rep = (v, n) => Array(n).fill(v);
+// A scripted browser: rAF callbacks run at the scripted frame times while the tab is visible (a hidden tab runs none), like Chrome.
+function scriptedTab(frameMs, { hidden = false } = {}) {
+  let t = 1000, vis = !hidden, q = [], listeners = [], slept = [], i = 0;
+  const env = {
+    now: () => t, raf: cb => { q.push(cb); return q.length; }, caf: () => { q = []; }, visible: () => vis,
+    onVisibility: cb => { listeners.push(cb); return () => { listeners = listeners.filter(l => l !== cb); }; },
+    sleep: async ms => { slept.push(ms); },
+  };
+  const tick = () => { const cbs = q; q = []; if (!vis) return false; t += typeof frameMs === 'number' ? frameMs : typeof frameMs === 'function' ? frameMs(i++) : frameMs[Math.min(i++, frameMs.length - 1)]; cbs.forEach(cb => cb(t)); return true; };
+  const run = async (n = 400) => { for (let k = 0; k < n; k++) { tick(); await Promise.resolve(); } };
+  const setVisible = v => { vis = v; listeners.slice().forEach(l => l(v)); };
+  return { env, run, setVisible, slept, tick };
+}
+
+test('guard: judgeFrames: all fast = fast, statistic is the median', () => {
+  const r = judgeFrames(rep(16.7, 40));
+  assert.equal(r.verdict, 'fast'); assert.ok(Math.abs(r.median - 16.7) < 1e-9 && r.valid === 40 && r.hitches === 0);
+  assert.equal(LIMIT_MS, 45); assert.equal(HITCH_MS, 250);
+  assert.equal(median([3, 1, 2]), 2); assert.equal(median([4, 1, 3, 2]), 2.5); assert.ok(Number.isNaN(median([])));
+});
+
+test('guard: one long hitch does not switch the world off (the plain average would: 39 x 16 ms + one 2 s frame = 66 ms)', () => {
+  const d = [...rep(16, 39), 2000];
+  assert.ok(d.reduce((a, b) => a + b) / d.length > LIMIT_MS, 'the old statistic fails this sample');
+  const r = judgeFrames(d);
+  assert.equal(r.verdict, 'fast'); assert.equal(r.hitches, 1); assert.equal(r.valid, 39); assert.equal(r.median, 16);
+});
+
+test('guard: a tab that was throttled or just resumed (a few 1 s frames, then normal) is fast', () => {
+  const r = judgeFrames([...rep(1000, 6), ...rep(16.7, 34)]);
+  assert.equal(r.verdict, 'fast'); assert.equal(r.hitches, 6); assert.ok(r.valid >= MIN_VALID);
+});
+
+test('guard: a truly slow device is slow, whether every frame is 80 ms or 900 ms (those are not "hitches": they are most of the sample)', () => {
+  assert.equal(judgeFrames(rep(80, 40)).verdict, 'slow');
+  assert.equal(judgeFrames(rep(221, 40)).verdict, 'slow');
+  const r = judgeFrames(rep(873, 40));
+  assert.equal(r.verdict, 'slow'); assert.equal(r.median, 873); assert.equal(r.hitches, 40);
+  assert.equal(judgeFrames([...rep(70, 25), ...rep(20, 15)]).verdict, 'slow', 'median 70: slow');
+  assert.equal(judgeFrames([...rep(12, 25), ...rep(120, 15)]).verdict, 'fast', 'a minority of long frames under the hitch limit: median 12 is still fast');
+});
+
+test('guard: the 45 ms limit applies to the median (strictly above = slow); too few frames = unknown, never a penalty', () => {
+  assert.equal(judgeFrames(rep(45, 40)).verdict, 'fast');
+  assert.equal(judgeFrames(rep(45.5, 40)).verdict, 'slow');
+  assert.equal(judgeFrames(rep(200, 5)).verdict, 'unknown');
+  assert.equal(judgeFrames([]).verdict, 'unknown');
+  assert.ok(SAMPLE_FRAMES - Math.floor(SAMPLE_FRAMES * 0.2) >= MIN_VALID, 'a full sample keeps >= 30 valid frames even with the allowed share of hitches');
+});
+
+test('guard: measureFrames returns the frames after the warm-up and never counts a hidden tab', async () => {
+  const b = scriptedTab([...rep(300, WARMUP_FRAMES), ...rep(16, 100)]);
+  const p = measureFrames(b.env); await b.run();
+  const d = await p;
+  assert.equal(d.length, SAMPLE_FRAMES); assert.ok(d.every(x => x === 16), 'warm-up hitches are not part of the sample');
+  // opened in a background tab: nothing runs until it is shown; the sample starts then
+  const h = scriptedTab(rep(16, 100), { hidden: true });
+  let done = false; const q = measureFrames(h.env).then(x => { done = true; return x; });
+  await h.run(50); assert.equal(done, false, 'no frames, no verdict while hidden');
+  h.setVisible(true); await h.run();
+  const e = await q; assert.equal(e.length, SAMPLE_FRAMES); assert.ok(e.every(x => x === 16));
+  // hidden half way: the partial sample is thrown away, the sample restarts when visible again (the 20 s tab-switch gap is not measured)
+  const m = scriptedTab(rep(16, 200));
+  let got = null; measureFrames(m.env).then(x => { got = x; });
+  for (let k = 0; k < 20; k++) { m.tick(); await Promise.resolve(); }
+  m.setVisible(false); for (let k = 0; k < 20; k++) { m.tick(); await Promise.resolve(); }
+  assert.equal(got, null);
+  m.setVisible(true); await m.run();
+  assert.equal(got.length, SAMPLE_FRAMES); assert.ok(got.every(x => x === 16));
+});
+
+test('guard: decideSpeed: fast = live; slow once then fast on the 3 s retry = live; slow twice = off with the statistic in the message', async () => {
+  const fast = scriptedTab(16); const p1 = decideSpeed(fast.env); await fast.run(); const r1 = await p1;
+  assert.equal(r1.slow, false); assert.equal(r1.attempts.length, 1); assert.deepEqual(fast.slept, []);
+
+  // slow burst (page busy loading), then healthy: the second measurement saves the world
+  const busy = scriptedTab(i => (i < WARMUP_FRAMES + SAMPLE_FRAMES ? 90 : 16)); const p2 = decideSpeed(busy.env); await busy.run(); const r2 = await p2;
+  assert.equal(r2.slow, false); assert.equal(r2.attempts.length, 2); assert.equal(r2.attempts[0].verdict, 'slow'); assert.deepEqual(busy.slept, [3000]);
+
+  const slow = scriptedTab(90); const p3 = decideSpeed(slow.env); await slow.run(); const r3 = await p3;
+  assert.equal(r3.slow, true); assert.equal(r3.attempts.length, 2); assert.deepEqual(slow.slept, [3000]);
+  const msg = describeSlow(r3);
+  assert.match(msg, /^slow device \(median 90 ms per frame, limit 45 ms; 40 valid frames of 40, 0 hitches, 2 measurements\)$/);
+});
+
+test('guard: hidden then visible: a tab opened in the background is measured only once shown, and a healthy machine keeps its world', async () => {
+  const b = scriptedTab(16, { hidden: true });
+  let res = null; decideSpeed(b.env).then(x => { res = x; });
+  await b.run(100); assert.equal(res, null); assert.deepEqual(b.slept, []);
+  b.setVisible(true); await b.run();
+  assert.equal(res.slow, false); assert.equal(res.result.median, 16);
+});
+
+test('footer lazy trigger: nothing before half of the scrollable distance, then yes (page 10000 px, window 800 px: 4600 px)', () => {
+  const at = y => pastScrollRatio(y, 10000, 800);
+  assert.equal(at(0), false); assert.equal(at(2000), false); assert.equal(at(4599), false);
+  assert.equal(at(4600), true); assert.equal(at(9200), true);
+  assert.equal(pastScrollRatio(0, 700, 800), true, 'a page that does not scroll shows its footer at once');
+  assert.equal(pastScrollRatio(2300, 10000, 800, 0.25), true); assert.equal(pastScrollRatio(2299, 10000, 800, 0.25), false);
+});
+
+test('main.js: guard and lazy footer are wired (no plain average benchmark, footer scene only through loadFooter)', () => {
+  const m = read(join(ROOT, 'src', 'js', 'main.js'));
+  assert.ok(!/function benchmark\(/.test(m) && /decideSpeed\(/.test(m) && /describeSlow\(/.test(m), 'median guard in use');
+  assert.match(m, /typeof world\.loadFooter !== 'function'\) return null;/, 'a world without loadFooter keeps the poster still');
+  assert.match(m, /world\.loadFooter\(\)\.then\(ok => \{ if \(ok\) enable\(\); \}/, 'live footer only after the crew loaded');
+  assert.equal((m.match(/classList\.add\('foot-live'\)/g) || []).length, 1, 'foot-live is set in exactly one place (enable)');
 });

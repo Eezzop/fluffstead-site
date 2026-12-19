@@ -162,7 +162,7 @@ function footerHtml(ga) {
 <nav class="foot-nav" aria-label="Footer">
 ${cols}
 </nav>
-<p class="foot-fine"><span>&copy; ${new Date().getFullYear()} Fluffstead</span> <span class="ai">${esc(site.aiSentence)}</span></p>
+<p class="foot-fine"><span>&copy; ${new Date().getFullYear()} Fluffstead</span></p>
 </div>
 </footer>`;
 }
@@ -244,7 +244,7 @@ function privacyVars(ga) {
 export function buildPage(pg, layout, ga = GA) {
   const body = stripMissingPosters(render(read(`src/pages/${pg.file}.html`), {
     pets_grid: petsGrid(), collect_grid: collectGrid(), patch_notes: patchNotesHtml(), patch_next: nextHtml(), faq_list: faqHtml(ga),
-    play_url: site.playUrl, email: site.email, trailer: trailerBlock(), pet_count: String(pets.length), ai_sentence: site.aiSentence,
+    play_url: site.playUrl, email: site.email, trailer: trailerBlock(), pet_count: String(pets.length),
     ...privacyVars(ga),
   }));
   const canonical = site.url + (pg.path === '/404.html' ? '/' : pg.path);

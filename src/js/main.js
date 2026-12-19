@@ -6,6 +6,7 @@
 import './nav.js';
 import { createStory, stageIndex, safeArea } from './story.js';
 import { createWorld as createStubWorld } from './world-stub.js';
+import { decideSpeed, describeSlow, pastScrollRatio, RECOVER_MS } from './guard.js';
 
 const html = document.documentElement;
 const body = document.body;
@@ -66,25 +67,23 @@ async function loadWorldModule() {
   return import(url);
 }
 
-function benchmark(frames = 30, warmup = 8) {
-  // average frame time over 30 frames, after a few warm-up frames (shader compiles are allowed to hitch)
-  return new Promise(resolve => {
-    let n = -warmup, last = performance.now(), total = 0;
-    const step = now => {
-      if (n >= 0) total += now - last;
-      last = now;
-      if (++n >= frames) resolve(total / frames);
-      else requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  });
-}
+// Frame sampling environment for guard.js: real rAF, real clock, real tab visibility.
+const speedEnv = {
+  now: () => performance.now(),
+  raf: cb => requestAnimationFrame(cb),
+  caf: h => cancelAnimationFrame(h),
+  visible: () => document.visibilityState === 'visible',
+  onVisibility: cb => { const f = () => cb(document.visibilityState === 'visible'); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); },
+  sleep: ms => new Promise(r => setTimeout(r, ms)),
+};
+// A world that was switched off as "slow device" gets one more chance (see recoverLater): it may have been a busy or throttled moment.
+let recovered = false;
 
 // Free region for the 3D subject: the part of the viewport not covered by the header or by the current beat's text panel.
 // Measured from the panel's resting position inside its beat (offsetTop/offsetLeft), so it does not jitter while scrolling; the
 // world gets it on every section change, resize and font load via world.setSafeArea({top, bottom, left, right}) (CSS px of each edge
 // that is covered). Optional call: skipped when the world does not have it.
-async function startStage() {
+async function startStage(second = false) {
   let mod;
   try { mod = await getWorldModule(); } catch (e) { console.warn('world module failed to load, keeping posters'); return; }
   if (!mod || typeof mod.createWorld !== 'function' || mod.createWorld === createStubWorld) return;
@@ -109,7 +108,7 @@ async function startStage() {
 
   progressStory?.dispose();
   let world, story, cleanup = [];
-  const revert = reason => {
+  const revert = (reason, slow = false) => {
     if (reason) console.warn('3D world off: ' + reason);
     cleanup.forEach(f => f());
     try { world?.dispose(); } catch {}
@@ -118,6 +117,7 @@ async function startStage() {
     html.classList.remove('stage-on');
     musicBtn?.setAttribute('hidden', '');
     startProgressOnly();
+    if (slow && !second && !recovered) recoverLater();
   };
 
   const musicBtn = document.querySelector('.music');
@@ -147,8 +147,9 @@ async function startStage() {
   const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000));
   try { await Promise.race([world.ready, timeout]); } catch (e) { revert('not ready (' + (e && e.message) + ')'); return; }
 
-  const frame = await benchmark(30);
-  if (frame > 45) { revert('slow device (' + frame.toFixed(0) + ' ms per frame)'); return; }
+  // Only a visible tab is measured, with the median of the frame times (hitches dropped), twice before giving up: see guard.js.
+  const speed = await decideSpeed(speedEnv);
+  if (speed.slow) { revert(describeSlow(speed), true); return; }
   stage.classList.add('ready');
   html.classList.add('world-ready');
 
@@ -164,7 +165,8 @@ async function startStage() {
   cleanup.push(() => { removeEventListener('pointermove', onMove); removeEventListener('resize', onResize); });
   addEventListener('pagehide', () => { try { world.dispose(); } catch {} }, { once: true });
 
-  watchStageViews(world, footer, on => { footOn = on; pushSafe(); }, cleanup);
+  const views = watchStageViews(world, footer, on => { footOn = on; pushSafe(); }, cleanup);
+  if (views) watchFooterLoad(world, views.enable, cleanup);
 
   if (musicBtn) {
     const use = musicBtn.querySelector('use'), label = musicBtn.querySelector('span');
@@ -212,29 +214,65 @@ function footerSafe(footer) {
 
 // Which part of the stage is visible: the story (beats), the footer (closing scene) or neither (the opaque "after" content covers it).
 // Footer mode switches only while the story is off screen, so the change is never seen; the loop pauses while nothing shows the stage.
+// The footer shows its poster still until enable() is called (its crew is loaded lazily, see watchFooterLoad); then it turns into a window
+// onto the live world (html.foot-live). Returns { enable } or null when the world has no closing scene.
 function watchStageViews(world, footer, onFooter, cleanup) {
   const story = document.getElementById('story');
-  if (!story || !footer || typeof world.setFooter !== 'function') return;   // without it the footer keeps its poster still
-  html.classList.add('foot-live');
-  cleanup.push(() => html.classList.remove('foot-live'));
+  if (!story || !footer || typeof world.setFooter !== 'function' || typeof world.loadFooter !== 'function') return null;   // keeps the poster still
   const vis = { story: true, footer: false };
-  let footOn = false, active = true;
+  let footOn = false, active = true, live = false;
   const apply = () => {
-    const on = vis.footer && !vis.story;
+    const on = live && vis.footer && !vis.story;
     if (on !== footOn) { footOn = on; try { world.setFooter(on); } catch {} onFooter(on); }
-    const act = vis.story || vis.footer;
+    const act = vis.story || (live && vis.footer);   // nothing is drawn behind the footer's poster
     if (act !== active && typeof world.setActive === 'function') { active = act; try { world.setActive(act); } catch {} }
   };
   const io = new IntersectionObserver(es => { es.forEach(e => { vis[e.target === footer ? 'footer' : 'story'] = e.isIntersecting; }); apply(); });
   io.observe(story); io.observe(footer);
-  cleanup.push(() => io.disconnect());
+  cleanup.push(() => { io.disconnect(); html.classList.remove('foot-live'); });
+  const enable = () => {
+    if (live) return;
+    live = true; apply();
+    // two frames so the world has drawn the closing scene before the poster goes away
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (live) html.classList.add('foot-live'); }));
+  };
+  return { enable };
+}
+
+// Footer lazy loading: nothing of the closing scene is built until the visitor has scrolled past half of the page (once), then its crew
+// is loaded off the critical path (idle time) and the footer switches from the poster still to the live scene when it is ready.
+// Every failure (no loadFooter, files missing, disposed) leaves the poster still in place.
+function watchFooterLoad(world, enable, cleanup) {
+  let started = false;
+  const check = () => {
+    if (started || !pastScrollRatio(scrollY, document.documentElement.scrollHeight, innerHeight)) return;
+    started = true;
+    removeEventListener('scroll', check); removeEventListener('resize', check);
+    const go = () => world.loadFooter().then(ok => { if (ok) enable(); }, () => {});
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 1500 }); else setTimeout(go, 50);
+  };
+  addEventListener('scroll', check, { passive: true }); addEventListener('resize', check);
+  cleanup.push(() => { removeEventListener('scroll', check); removeEventListener('resize', check); });
+  check();   // the page may open already scrolled (restored position, #anchor)
+}
+
+// One more try for a world that was switched off as slow: when the tab is visible again, or after RECOVER_MS if it is visible then.
+// Only once per page load; the second attempt measures like the first and, if slow again, stays off for good.
+function recoverLater() {
+  if (recovered) return;
+  recovered = true;
+  let t = 0;
+  const run = () => { clearTimeout(t); document.removeEventListener('visibilitychange', onVis); startStage(true); };
+  const onVis = () => { if (document.visibilityState === 'visible') run(); };
+  document.addEventListener('visibilitychange', onVis);
+  t = setTimeout(() => { if (document.visibilityState === 'visible') run(); }, RECOVER_MS);
 }
 
 if (!reduced) {
   setupReveal();
   startProgressOnly();
   if (webgl2Available() || globalThis.__FLUFFSTEAD_TEST_WORLD__) {
-    const go = () => (window.requestIdleCallback ? requestIdleCallback(startStage, { timeout: 2500 }) : setTimeout(startStage, 300));
+    const go = () => (window.requestIdleCallback ? requestIdleCallback(() => startStage(), { timeout: 2500 }) : setTimeout(() => startStage(), 300));
     if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
   }
 } else {
