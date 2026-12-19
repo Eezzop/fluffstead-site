@@ -67,13 +67,19 @@ function showBanner(opener) {
   banner = document.createElement('div');
   banner.className = 'consent' + (reduced ? '' : ' fade');
   banner.setAttribute('role', 'region');
-  banner.setAttribute('aria-label', 'Analytics choice');
+  banner.setAttribute('aria-labelledby', 'consent-title');
+  // hierarchy: title > one-line body > buttons > small link. No provider or tool is named here; that stays on /privacy/.
+  const title = document.createElement('p');
+  title.className = 'consent-title';
+  title.id = 'consent-title';
+  title.textContent = 'Help us improve Fluffstead';
   const p = document.createElement('p');
-  p.append('Count visits with Google Analytics? Only if you accept. ');
+  p.className = 'consent-body';
+  p.textContent = 'We measure our audience and how Fluffstead is used, to understand what works and improve it.';
   const a = document.createElement('a');
+  a.className = 'consent-more';
   a.href = '/privacy/';
-  a.textContent = 'Privacy';
-  p.append(a);
+  a.textContent = 'Learn more';
   const row = document.createElement('div');
   row.className = 'consent-btns';
   for (const [label, value] of [['Decline', 'declined'], ['Accept', 'accepted']]) {
@@ -84,7 +90,7 @@ function showBanner(opener) {
     b.addEventListener('click', () => choose(value, opener));
     row.append(b);
   }
-  banner.append(p, row);
+  banner.append(title, p, row, a);
   const skip = document.querySelector('.skip');
   if (skip && skip.after) skip.after(banner); else document.body.append(banner); // early in the tab order, drawn fixed at the bottom
   if (opener) row.firstChild.focus();

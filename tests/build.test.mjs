@@ -447,7 +447,7 @@ test('analytics: only the single approved GA4 loader exists; ad SDKs and other t
 
 test('privacy text: GA4 only if you accept, what it collects, no ads, retention, provider, how to change it, site and game', () => {
   const pr = pageHtml(privacyPg, ON);
-  for (const s of ['Google Analytics 4', 'only if you accept', 'approximate location', 'anonymous identifiers', 'cookies', 'No ads', 'we do not sell your data', '14 months', '13 months', 'Provider:</b> Google', 'Cookie settings', 'Privacy tab', 'www.fluffstead.com', 'play.fluffstead.com', 'mailto:support@fluffstead.com', 'There is no advertising on this website']) assert.ok(pr.includes(s), s);
+  for (const s of ['Google Analytics 4', 'only if you accept', 'approximate location', 'pseudonymous identifiers', 'not anonymous', 'audience measurement', 'which pages or features', 'improving them', 'cookies', 'No ads', 'we do not sell your data', '14 months', '13 months', 'Provider:</b> Google', 'Cookie settings', 'Privacy tab', 'www.fluffstead.com', 'play.fluffstead.com', 'mailto:support@fluffstead.com', 'There is no advertising on this website']) assert.ok(pr.includes(s), s);
   assert.ok(!/no cookies, no analytics/.test(pr), 'the "no analytics" claim is gone when analytics is on');
   assert.ok(!/<a [^>]*href="https?:\/\/(?!www\.fluffstead\.com|play\.fluffstead\.com)/.test(pr));
   const text = textOf(pr);
@@ -489,7 +489,7 @@ function fakeBrowser({ id = 'G-TEST123456', stored = null, cookie = '', storageT
   vm.createContext(ctx);
   vm.runInContext(read(join(ROOT, 'src', 'js', 'consent.js')), ctx);
   const banner = () => env.placed[env.placed.length - 1];
-  const buttons = () => banner().children[1].children;
+  const buttons = () => banner().children[2].children;
   const layer = () => (ctx.dataLayer || []).map(a => JSON.parse(JSON.stringify(Array.from(a))));
   return { ctx, env, settings, banner, buttons, layer };
 }
@@ -505,10 +505,22 @@ test('consent.js: before any choice nothing from Google loads, nothing is stored
   const banner = b.banner();
   assert.equal(banner.attrs.role, 'region');
   assert.match(banner.className, /consent/);
-  assert.ok(banner.children[0].children.some(n => n.href === '/privacy/'), 'one line + link to /privacy/');
+  const [title, body, , more] = banner.children;
+  assert.deepEqual([title.textContent, body.textContent, more.textContent], ['Help us improve Fluffstead', 'We measure our audience and how Fluffstead is used, to understand what works and improve it.', 'Learn more']);
+  assert.equal(more.href, '/privacy/', 'small link to /privacy/ comes last: title > body > buttons > link');
+  assert.equal(banner.attrs['aria-labelledby'], title.id);
   assert.deepEqual(b.buttons().map(label), ['Decline', 'Accept']);
   assert.equal(new Set(b.buttons().map(x => x.className)).size, 1, 'both buttons share the same style (equal weight)');
   assert.ok(b.buttons().every(x => x.type === 'button'));
+});
+
+test('consent banner text names no provider or tool (those stay on /privacy/)', () => {
+  const b = fakeBrowser();
+  const text = [b.banner().children[0].textContent, b.banner().children[1].textContent, ...b.buttons().map(label), b.banner().children[3].textContent, b.banner().attrs['aria-labelledby']].join(' ');
+  assert.ok(!/google|analytics|gtag|hotjar|clarity|plausible|matomo|facebook|cookie|_ga|tag manager/i.test(text), 'banner text: ' + text);
+  const src = read(join(ROOT, 'src', 'js', 'consent.js'));
+  for (const m of src.matchAll(/(?:textContent|append)\(?\s*=?\s*'([^']+)'/g)) assert.ok(!/google|analytics|hotjar|cookie/i.test(m[1]), 'literal shown to visitors: ' + m[1]);
+  assert.ok(b.banner().children[0].textContent.length <= 40 && b.banner().children[1].textContent.length <= 100, 'copy diet');
 });
 
 test('consent.js: Accept loads gtag with Consent Mode v2 defaults (ads denied, analytics granted), no signals, no ad personalisation', () => {
@@ -571,7 +583,9 @@ test('consent.js: robust when localStorage is blocked or the id is missing', () 
 test('consent banner CSS: touch targets >= 44px, reduced motion respected, above the world and below the skip link, readable colours', () => {
   const css = read(join(ROOT, 'src', 'css', 'site.css'));
   assert.match(css, /\.consent \.btn \{[^}]*min-height: 48px/);
-  assert.match(css, /\.consent p a \{[^}]*padding: 12px 6px/);
+  assert.match(css, /\.consent-more \{[^}]*min-height: 44px/);
+  assert.match(css, /\.consent-title \{[^}]*font-size: 1\.05rem/);
+  assert.ok(!/\.consent \.btn\.primary|\.consent \.btn:(first|last|nth)/.test(css), 'Accept and Decline share one style');
   assert.match(css, /\.site-footer \.linkbtn \{[^}]*min-height: 44px/);
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{ \.consent\.fade/);
   assert.match(css, /\.consent \{[^}]*position: fixed/);
