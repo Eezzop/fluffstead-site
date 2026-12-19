@@ -14,7 +14,7 @@ export const SPECIES = [
 export const STAR = 'biscuit';
 /** The pet that runs in the footer scene (footer.js): same species and crown, so it is already in the browser cache. */
 export const FOOTER_PET = 'biscuit', FOOTER_HAT = 'h_crown';
-/** The closing scene of the home page (world.setFooter): the star with its crown and four small friends wander on the plaza at dusk.
+/** The closing scene of the home page (world.setFooter): the star with its crown and four small friends wander on the plaza at night.
  *  All five are adult species the collection already loads, so the scene adds no model files (only their Walk clip, ~2 KB each). */
 export const FOOTER_CREW = [FOOTER_PET, 'mochi', 'pip', 'quack', 'nibbles'];
 /** Game STAGES[i].sc: on-screen size of baby, young, adult, elder relative to the adult. */

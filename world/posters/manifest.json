@@ -203,10 +203,10 @@
     "top": 300,
     "bottom": 180
    },
-   "bytes": 66030,
+   "bytes": 51400,
    "quality": 86,
-   "drawCalls": 90,
-   "triangles": 90416
+   "drawCalls": 87,
+   "triangles": 88236
   },
   {
    "file": "footer-portrait.webp",
@@ -217,10 +217,10 @@
     "top": 370,
     "bottom": 480
    },
-   "bytes": 37606,
+   "bytes": 32822,
    "quality": 86,
-   "drawCalls": 85,
-   "triangles": 86360
+   "drawCalls": 82,
+   "triangles": 84588
   }
  ]
 }

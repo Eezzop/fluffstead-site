@@ -3,12 +3,12 @@
 //   createWorld(canvas, {quality, reducedMotion}) -> {ready, setProgress(p), setSection(i), pointer(x, y), setMusic(on), resize(), dispose()}
 // Extras: stats(), cycleOutfit(), collectionAnchors(), complete (Promise: every model placed), renderAt(s) (deterministic still frame).
 // Story time s = 7p: s = i is the keyframe (and poster) of section i. See README.md for the full API and the budgets.
-// Closing scene: setFooter(true) switches the same world to the dusk plaza where a few pets wander (the site's footer shows it through
+// Closing scene: setFooter(true) switches the same world to the night plaza where a few pets wander (the site's footer shows it through
 // its transparent background); setActive(false) pauses the loop while the canvas is covered by opaque page content.
 import * as THREE from './src/three.js';
 import {patchChunks, FOW, CLOUD, FOG_REF_DIST, lambert} from './src/materials.js';
 import {Models, mergePet} from './src/models.js';
-import {SECTIONS, LAST, progressToS, sToProgress, sectionAt, cameraAt, todAt, reveal, EGG, LINEUP, DRESS, GRID, gridPos, BUILDINGS, groundLevel, STEP, FOOTER_KEY, FOOTER_LOOK, TOD} from './src/story.js';
+import {SECTIONS, LAST, progressToS, sToProgress, sectionAt, cameraAt, todAt, reveal, EGG, LINEUP, DRESS, GRID, gridPos, BUILDINGS, groundLevel, STEP, FOOTER_KEY, FOOTER_TOD} from './src/story.js';
 import {createWander, groundY} from './src/footer-motion.js';
 import {buildSky, buildGround, wallPlan, lanternPlan, fencePlan, scatterPlan, instanced, buildDiscs, heightAt} from './src/scene.js';
 import {Egg, Pet, Sparkles, Fireflies, easeOutBack} from './src/actors.js';
@@ -170,7 +170,7 @@ export function createWorld(canvas, opts = {}){
 
   function update(dt, still){
     const foot = st.footer, s = foot ? LAST : st.s;   // the closing scene shows the finished ranch (every reveal done)
-    applyLook(s, foot ? TOD[FOOTER_LOOK] : null);
+    applyLook(s, foot ? FOOTER_TOD : null);
     // camera: keyframe spline + pointer parallax, framing shift (text side) by aspect
     const c0 = foot ? FOOTER_KEY : cameraAt(s), c = st.debugCam ? Object.assign({}, c0, st.debugCam) : c0, aspect = st.w / st.h, sa = st.safe;
     // the safe area (part of the canvas not covered by page UI) behaves like a screen of its own: its aspect drives the portrait rules
@@ -201,6 +201,7 @@ export function createWorld(canvas, opts = {}){
     sky.dome.position.copy(camera.position); sky.stars.position.copy(camera.position); sky.sun.position.copy(camera.position).addScaledVector(sunDir, 190);
     // fog of war: the upper terraces are hazed until the Build section unlocks them
     const u = reveal.unlock(s), zN = lerp(-4.4, -70, u); FOW.uFowRect.value.set(0, (zN + 60) / 2, 70, (60 - zN) / 2); FOW.uFowAmt.value = .62 * (1 - smoothstep(.85, 1, u));
+    if(clouds){ clouds.a.visible = clouds.b.visible = !foot; }   // a clear night sky behind the footer title
     if(clouds && !still){ clouds.t += dt; CLOUD.uCloud.value.x = clouds.t * .0025; for(const g of [clouds.a, clouds.b]) g.position.x = ((clouds.t * .22 + 40) % 80) - 40; }
     // egg + hatch
     st.vel *= Math.exp(-dt * 3);
@@ -346,7 +347,7 @@ export function createWorld(canvas, opts = {}){
       st.safe = s2 && (s2.top + s2.bottom + s2.left + s2.right) > 0 ? s2 : null; if(reduced || capture) frame(0);
     },
     /**
-     * The closing scene (the site's footer): true = the dusk plaza where the crew wanders, false = back to the story at the current progress.
+     * The closing scene (the site's footer): true = the night plaza where the crew wanders, false = back to the story at the current progress.
      * Switches at once (no damping): call it while the canvas is covered or just being uncovered. The safe area still applies.
      */
     setFooter(on){ on = !!on; if(on === st.footer) return; st.footer = on; st.todS = -1; if(reduced || capture) frame(0); },

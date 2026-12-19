@@ -16,6 +16,7 @@
   --sage: #8fb996; --sage-l: #dcebdc; --sage-d: #3f6b4a;
   --peach: #f2a283; --peach-l: #f9dfd2; --peach-d: #d98866;
   --blue: #8fbdd1; --blue-l: #d9eaf2; --focus: #2f6f8a;
+  --night-ink: #fffaf2;                            /* footer title, directly on the night scene */
   --ink-btn: #3b3226;                              /* button labels: 5.4:1 on the darker half of the peach button */
   --tc: #8c7f70; --tr: #4f8aa6; --te: #8a68b4; --tl: #b5801c; /* rarity star colours (the game's, darkened to reach 3:1 on cream) */
   --glass-rgb: 255 250 242; --glass-a: .9;         /* header pills: cream at 90%, tested over black and white */
@@ -262,36 +263,33 @@ body.inner main { padding-top: var(--header-h); }
 
 /* footer */
 /* The closing scene: a full-height window onto the world. Home page once the live world supports it (html.foot-live): transparent,
-   the fixed 3D stage shows through (main.js switches the world to its dusk plaza, world.setFooter). Everywhere else: the poster still
-   of the same scene. Two text blocks sit directly on the world and leave the middle band free for the pets: the final CTA (top) and
-   the links (bottom). */
-.site-footer { position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 100vh; min-height: 100svh; padding: 16px 12px max(12px, env(safe-area-inset-bottom)); background: #d9c9cf; overflow: hidden; }
+   the fixed 3D stage shows through (main.js switches the world to its night plaza, world.setFooter). Everywhere else: the poster still
+   of the same scene (background = the night zenith until it loads). The final CTA (top) and the links (bottom) leave the middle band
+   free for the pets. */
+.site-footer { position: relative; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-height: 100vh; min-height: 100svh; padding: 16px 12px max(12px, env(safe-area-inset-bottom)); background: #2f3a63; overflow: hidden; }
 .foot-poster, .foot-poster img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .foot-poster img { object-fit: cover; object-position: 50% 50%; }
 html.foot-live .site-footer { background: transparent; }
 html.foot-live .foot-poster { display: none; }
-/* No boxes: the text sits on the world. Legibility comes from a soft cream mist at the scene's edge (a full-bleed scrim that follows the
-   text block, cream at 80 % behind the text, fading to nothing toward the middle), plus a light halo. Footer text is --ink only:
-   ink on cream at 80 % over a BLACK scene is still 6:1 (tests check it, and the smoke test samples the real scene pixels). */
-.final::before, .foot-links::before { content: ""; position: absolute; z-index: -1; left: -100vw; right: -100vw; pointer-events: none; }
-.final::before { top: -60px; bottom: -72px; background: linear-gradient(180deg, rgb(255 250 242 / .8) 0 calc(100% - 72px), rgb(255 250 242 / 0) 100%); }
-.foot-links::before { top: -72px; bottom: -60px; background: linear-gradient(0deg, rgb(255 250 242 / .8) 0 calc(100% - 72px), rgb(255 250 242 / 0) 100%); }
-.final, .foot-links { position: relative; z-index: 1; width: 100%; text-shadow: 0 0 10px rgb(255 250 242 / .9); }
-.final { max-width: 30rem; margin: 0 auto; padding: 4px 6px 0; text-align: center; }
-.final h2 { font-size: clamp(1.5rem, 7vw, 1.9rem); margin-bottom: .15em; }
-.final p { margin: 0; color: var(--ink); line-height: 1.45; }
+/* The title block sits directly on the night sky of the scene (no box, no haze): light text, a faint shadow only for robustness.
+   The links sit on one translucent cream panel in the site style (cut corners like the story panels). Contrast is tested against the
+   panel over a black scene and, in the smoke test, against the real scene pixels under each text. */
+.final { position: relative; z-index: 1; width: 100%; max-width: 30rem; margin: 0 auto; padding: 4px 6px 0; text-align: center; color: var(--night-ink); text-shadow: 0 1px 3px rgb(20 24 52 / .55); }
+.final h2 { color: var(--night-ink); font-size: clamp(1.5rem, 7vw, 1.9rem); margin-bottom: .15em; }
+.final p { margin: 0; color: var(--night-ink); line-height: 1.45; }
 .final p:last-child { margin-top: 14px; }
 .final .btn { text-shadow: none; }
+.foot-links { position: relative; z-index: 1; width: 100%; background: linear-gradient(135deg, rgb(255 250 242 / .94) 0 66%, rgb(246 236 218 / .94) 66% 100%); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px); }
 .final .btn.big { padding: 0 30px; font-size: 1.15rem; }
-.foot-links { max-width: 1100px; margin: 0 auto; padding: 0 2px; }
+.foot-links { max-width: 1100px; margin: 0 auto; padding: 10px 14px 12px; }
 .foot-nav { display: grid; gap: 0; }
 .foot-col { display: grid; grid-template-columns: 4.4rem 1fr; align-items: start; }
-.foot-h { margin: 0; font-size: .8125rem; font-weight: var(--w-ui); letter-spacing: .01em; line-height: 44px; color: var(--ink); }
+.foot-h { margin: 0; font-size: .8125rem; font-weight: var(--w-ui); letter-spacing: .01em; line-height: 44px; color: var(--dim); }
 .site-footer ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 2px; }
 .site-footer ul a, .site-footer .linkbtn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0 10px; border-radius: var(--r-pill); color: var(--ink); font-weight: var(--w-ui); font-size: .9375rem; text-decoration: none; }
 .site-footer .linkbtn { border: 0; background: none; font-family: inherit; line-height: inherit; cursor: pointer; }
-.site-footer ul a:hover, .site-footer .linkbtn:hover { color: var(--sage-d); text-decoration: underline; text-underline-offset: 3px; }
-.foot-fine { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid rgb(75 64 57 / .18); color: var(--ink); font-size: .8125rem; line-height: 1.45; }
+.site-footer ul a:hover, .site-footer .linkbtn:hover { background: var(--sand); color: var(--sage-d); text-decoration: underline; text-underline-offset: 3px; }
+.foot-fine { display: flex; flex-wrap: wrap; gap: 0 14px; margin: 4px 0 0; padding-top: 6px; border-top: 1px solid rgb(75 64 57 / .14); color: var(--dim); font-size: .8125rem; line-height: 1.45; }
 /* the consent card is fixed at the bottom while it is open: the footer grows by its height, the last links stay above it */
 body:has(> .consent) .site-footer { min-height: calc(100svh + 200px); padding-bottom: 236px; }
 @media (min-width: 640px) { body:has(> .consent) .site-footer { min-height: calc(100svh + 140px); padding-bottom: 168px; } }
@@ -300,7 +298,7 @@ body:has(> .consent) .site-footer { min-height: calc(100svh + 200px); padding-bo
   .final { max-width: 40rem; padding-top: 8px; }
   .final h2 { font-size: 2.4rem; }
   .final .btn.big { padding: 0 44px; font-size: 1.25rem; }
-  .foot-links { padding: 0 8px; }
+  .foot-links { padding: 10px 20px 12px; }
   .foot-nav { grid-template-columns: auto auto auto; justify-content: space-between; gap: 0 28px; }
   .foot-col { grid-template-columns: auto 1fr; column-gap: 6px; }
   .foot-fine { justify-content: space-between; }

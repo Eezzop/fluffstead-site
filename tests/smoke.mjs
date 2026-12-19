@@ -161,20 +161,23 @@ async function footerChecks(pg, label, { poster }) {
   check(poster ? f.poster : !f.poster && f.bg === 'rgba(0, 0, 0, 0)', `${label}: ${poster ? 'poster still of the scene shown' : 'live world shows through (transparent, no poster)'}`);
   check(f.small.length === 0, `${label}: footer touch targets >= 44x44${f.small.length ? ' -> ' + JSON.stringify(f.small) : ''}`);
   if (poster) {
-    // contrast against the REAL scene: sample the poster pixels under every footer text box (as drawn, object-fit cover), put the 80 % cream
-    // mist of its text block on top, and compare with the text colour. The live world renders the same scene.
+    // contrast against the REAL scene: sample the poster pixels under every footer text box (as drawn, object-fit cover); the title is
+    // compared with the scene itself, the links with their cream panel laid over it. The live world renders the same scene.
     const c = await pg.eval(`(()=>{const f=document.getElementById('site-footer'),img=f.querySelector('.foot-poster img'),fr=f.getBoundingClientRect();
       const k=Math.max(fr.width/img.naturalWidth,fr.height/img.naturalHeight),ox=(fr.width-img.naturalWidth*k)/2,oy=(fr.height-img.naturalHeight*k)/2;
       const cv=document.createElement('canvas');cv.width=Math.round(fr.width);cv.height=Math.round(fr.height);const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(img,ox,oy,img.naturalWidth*k,img.naturalHeight*k);
       const lin=v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4},L=(r,g2,b)=>.2126*lin(r)+.7152*lin(g2)+.0722*lin(b);
-      const mist=getComputedStyle(f.querySelector('.final'),'::before').backgroundImage.match(/rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?\\)/).slice(1).map(Number);
+      const panel=getComputedStyle(f.querySelector('.foot-links')).backgroundImage.match(/rgba?\\(([\\d.]+), ([\\d.]+), ([\\d.]+)(?:, ([\\d.]+))?\\)/).slice(1).map(Number);
       let worst=99,where='';
       for(const el of f.querySelectorAll('.final h2,.final p:not(:last-child),.foot-h,.foot-links a,.foot-links button,.foot-fine span')){ if(!el.getClientRects().length) continue;
+        const mist=el.closest('.foot-links')?panel:[0,0,0,0];   // title: the scene itself; links: the cream panel over the scene
         const r=el.getBoundingClientRect(),d=g.getImageData(Math.max(0,r.left-fr.left),Math.max(0,r.top-fr.top),Math.max(1,Math.round(r.width)),Math.max(1,Math.round(r.height))).data;
         const tc=getComputedStyle(el).color.match(/\\d+/g).map(Number),lt=L(...tc);
-        for(let i=0;i<d.length;i+=16){const a=mist[3],bg=[0,1,2].map(j=>mist[j]*a+d[i+j]*(1-a)),lb=L(...bg),q=(Math.max(lt,lb)+.05)/(Math.min(lt,lb)+.05);if(q<worst){worst=q;where=el.textContent.trim().slice(0,20);}}}
-      return {worst:+worst.toFixed(2),where,alpha:mist[3]}})()`);
-    check(c.worst >= 4.5, `${label}: footer text contrast on the real scene pixels >= 4.5:1 (worst ${c.worst} at "${c.where}", mist ${c.alpha})`);
+        // 2nd percentile per text box: a lone star or firefly pixel under a glyph does not make a line unreadable, a bright area does
+        const qs=[];for(let i=0;i<d.length;i+=8){const a=mist[3]??1,bg=[0,1,2].map(j=>mist[j]*a+d[i+j]*(1-a)),lb=L(...bg);qs.push((Math.max(lt,lb)+.05)/(Math.min(lt,lb)+.05));}
+        qs.sort((x,y)=>x-y);const q=qs[Math.floor(qs.length*.02)];if(q<worst){worst=q;where=el.textContent.trim().slice(0,20);}}
+      return {worst:+worst.toFixed(2),where,alpha:panel[3]}})()`);
+    check(c.worst >= 4.5, `${label}: footer text contrast on the real scene pixels >= 4.5:1 (2nd percentile, worst ${c.worst} at "${c.where}", panel alpha ${c.alpha})`);
   }
   check(f.footIn && f.hdr === '0', `${label}: the header steps aside while the closing scene fills the screen`);
   await pg.eval(`document.querySelector('.site-header .brand').focus()`); await sleep(450);

@@ -315,7 +315,7 @@ test('footer: closing scene (poster of the world, final CTA card, grouped links 
   assert.ok(!legal(OFF).includes('Cookie settings'));
 });
 
-test('footer CSS: full-height scene, text on the world over an edge mist, 44px links, focus kept, live world only via html.foot-live, banner room', () => {
+test('footer CSS: full-height scene, light title on the night scene, links on a readable panel, 44px links, focus kept, live world only via html.foot-live, banner room', () => {
   const css = read(join(ROOT, 'src', 'css', 'site.css'));
   const block = css.slice(css.indexOf('/* footer */'), css.indexOf('/* end footer */'));
   assert.ok(block.length > 500, 'delimited footer block exists');
@@ -328,19 +328,21 @@ test('footer CSS: full-height scene, text on the world over an edge mist, 44px l
   assert.ok(Number(block.match(/body:has\(> \.consent\) \.site-footer \{[^}]*padding-bottom: (\d+)px/)[1]) >= 200, 'phone: the consent card (~180px) never covers the links');
   assert.match(block, /@media \(prefers-reduced-motion: reduce\) \{ \.site-header \{ transition: none; \} \}/);
   assert.match(block, /html\.foot-in \.site-header:not\(:focus-within\)/, 'the header comes back as soon as it has focus');
-  // no boxes: the text sits on the scene over a full-bleed cream mist that follows each text block; worst case = a black scene behind
-  assert.ok(!/clip-path|backdrop-filter/.test(block.slice(block.indexOf('.final'), block.indexOf('.site-footer ul {'))), 'no card or glass panel behind the CTA or the links');
-  assert.ok(!/var\(--dim\)/.test(block), 'footer text is --ink only (it sits on the scene)');
   const v = n => css.match(new RegExp(`--${n}:\\s*(#[0-9a-fA-F]{6})`))[1], hex = c => '#' + c.map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
-  for (const sel of ['.final::before', '.foot-links::before']) {
-    const m = block.match(new RegExp(sel.replace(/[.:]/g, c => '\\' + c) + ' \\{[^}]*linear-gradient\\(\\d+deg, rgb\\((\\d+) (\\d+) (\\d+) \\/ ([\\d.]+)\\) 0 calc\\(100% - (\\d+)px\\)'));
-    assert.ok(m, sel + ' mist');
-    const [r, g, b, a] = m.slice(1, 5).map(Number);
-    assert.ok(a >= .8, sel + ' alpha ' + a);
-    for (const back of [[0, 0, 0], [43, 53, 99], [120, 140, 90], [200, 120, 80]]) {
-      const mist = hex([r, g, b].map((c, k) => c * a + back[k] * (1 - a)));
-      assert.ok(ratio(v('ink'), mist) >= 4.5, `ink on the ${sel} mist over ${back}: ${ratio(v('ink'), mist).toFixed(2)}`);
-      assert.ok(ratio(v('focus'), mist) >= 3, `focus ring on the ${sel} mist over ${back}: ${ratio(v('focus'), mist).toFixed(2)}`);
+  // the title block sits directly on the night scene: no box, no haze, light text (checked on the real scene pixels in the smoke test)
+  const fin = block.slice(block.indexOf('.final {'), block.indexOf('.foot-links {'));
+  assert.ok(!/background|clip-path|backdrop-filter|::before/.test(fin), 'no box or haze behind the title block');
+  assert.match(fin, /\.final \{[^}]*color: var\(--night-ink\)/);
+  assert.ok(ratio(v('night-ink'), '#2f3a63') >= 4.5 && /\.site-footer \{[^}]*background: #2f3a63/.test(block), 'light title on the night zenith (also the colour shown before the still loads)');
+  // the links sit on one translucent cream panel; worst case = a black scene behind it
+  const m = block.match(/\.foot-links \{[^}]*linear-gradient\(135deg, rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\) 0 66%, rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/);
+  assert.ok(m, 'links panel uses the translucent cream card gradient');
+  for (const [r, g, b, a] of [m.slice(1, 5), m.slice(5, 9)].map(x => x.map(Number))) {
+    assert.ok(a >= .94, 'panel alpha ' + a);
+    for (const back of [[0, 0, 0], [43, 53, 99], [120, 140, 90]]) {
+      const panel = hex([r, g, b].map((c, k) => c * a + back[k] * (1 - a)));
+      for (const t of ['ink', 'dim', 'sage-d']) assert.ok(ratio(v(t), panel) >= 4.5, `${t} on the links panel over ${back}: ${ratio(v(t), panel).toFixed(2)}`);
+      assert.ok(ratio(v('focus'), panel) >= 3, `focus ring on the links panel over ${back}`);
     }
   }
 });

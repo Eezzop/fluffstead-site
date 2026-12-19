@@ -105,7 +105,7 @@ await test('closing scene: the crew are real species loaded by the collection an
   for(const id of FOOTER_CREW){ assert.ok(SPECIES.some(s => s.id === id), id + ' is a species'); assert.ok(ASSET_FILES.includes(`pets/${id}.glb`), id + ' is already shipped'); }
   assert.ok(ACCESSORY_IDS.includes(FOOTER_HAT), 'the crown is already shipped');
   const k = S.FOOTER_KEY; for(const v of [...k.pos, ...k.tgt, ...k.subj, k.fov]) assert.ok(Number.isFinite(v));
-  assert.ok(k.pos[1] > 1 && k.fov >= 18 && k.fov <= 40 && S.TOD[S.FOOTER_LOOK], 'camera above the plaza, sane lens, a real look');
+  assert.ok(k.pos[1] > 1 && k.fov >= 18 && k.fov <= 40 && S.FOOTER_TOD && S.FOOTER_TOD.night === 1 && /^#[0-9a-f]{6}$/.test(S.FOOTER_TOD.fog), 'camera above the plaza, sane lens, a real look');
 });
 
 await test('closing scene wander: 10 minutes at 30 fps, pets stay on the plaza, keep apart, walk AND rest, nothing NaN, deterministic', async () => {

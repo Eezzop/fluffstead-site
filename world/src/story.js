@@ -51,10 +51,10 @@ export const KEYS = [
   {s: 7,    pos: [8.6, 5.6, 2.2],    tgt: [-0.8, 1.2, -12.4], fov: 36, lx: .05, py: .04, pd: 1.1},
 ];
 
-/** The closing scene (world.setFooter): the stone plaza of the meadow at dusk, seen from the south over the path, lanterns lit, the village
- *  glowing on the terrace behind. Same fields as KEYS; subj = centre of the plaza (the site frames it between its CTA card and its links). */
-export const FOOTER_KEY = {pos: [1.3, 4.0, 7.7], tgt: [0, .25, 1.0], fov: 24, lx: 0, py: 0, pd: 1.15, subj: [0, .3, 1.2]};
-export const FOOTER_LOOK = 'dusk';
+/** The closing scene (world.setFooter): the stone plaza of the meadow at night, seen from the south over the path, lanterns lit, the
+ *  village on the terrace behind, the night sky above (the site's white title sits on it). Same fields as KEYS; subj = centre of the plaza (the site frames it between its CTA card and its links). */
+export const FOOTER_KEY = {pos: [1.2, 2.0, 7.8], tgt: [0, .4, 1.0], fov: 24, lx: 0, py: 0, pd: 1.15, subj: [0, .3, 1.2]};
+
 
 /** Uniform Catmull-Rom (tension 0.5) through the KEYS values `f`, evaluated at story time s. Monotone keys in s. */
 export function keyAt(s, f, keys = KEYS){
@@ -77,6 +77,8 @@ export const TOD = {
   night:  {az: 38, el: 56, sun: '#c9d3f2', sunI: 1.4, sky: '#7484b4', zenith: '#2f3a63', ground: '#46506c', hemiI: 1.8, fill: '#8a9fe6', fillI: 0.26, fog: '#4d5a85', fogD: 0.038, exposure: 1.24, glow: 1, night: 1},
   golden: {az: 76, el: 13, sun: '#ffd08f', sunI: 3.0, sky: '#f5dcb6', zenith: '#a8c4e4', ground: '#c9c095', hemiI: 1.5, fill: '#c7c3f2', fillI: 0.32, fog: '#f3dcc3', fogD: 0.03, exposure: 1.05, glow: 0.12, night: 0},
 };
+/** Look of the closing scene: the story's night, with a slightly deeper haze so the far trees stay dark behind the site's white title. */
+export const FOOTER_TOD = Object.assign({}, TOD.night, {fog: '#3d4874'});
 export const TOD_KEYS = [[0, 'dawn'], [0.8, 'dawn'], [2.0, 'day'], [4.4, 'day'], [5.0, 'dusk'], [5.65, 'night'], [6.4, 'night'], [7, 'golden']];
 
 const hex = h => [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255];

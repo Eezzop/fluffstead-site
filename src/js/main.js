@@ -1,7 +1,7 @@
 // Home page controller.
 // Modes: "poster mode" (default: a normal page with a still image per beat; no-JS, reduced motion, no WebGL,
 // slow device, world missing) and "stage mode" (a fixed canvas with the 3D world behind native scrolling).
-// The footer is the closing scene of the same stage: its background is transparent in stage mode and the world switches to its dusk
+// The footer is the closing scene of the same stage: its background is transparent in stage mode and the world switches to its night
 // plaza (world.setFooter) while the footer is on screen; the world is paused (world.setActive) while opaque content covers it.
 import './nav.js';
 import { createStory, stageIndex, safeArea } from './story.js';
