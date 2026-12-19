@@ -147,7 +147,7 @@ function footerHtml(ga) {
 <picture class="foot-poster" aria-hidden="true"><source media="(max-width: 859px)" srcset="/world/posters/footer-portrait.webp" width="750" height="1334"><img src="/world/posters/footer.webp" alt="" width="1600" height="900" loading="lazy" decoding="async"></picture>
 <section class="final" aria-labelledby="h-final">
 <h2 id="h-final">Come back inside.</h2>
-<p>Free, in your browser, on your phone or your computer.</p>
+<p>Free, right in your browser.</p>
 <p><a class="btn primary big" href="${site.playUrl}">Play free in your browser</a></p>
 </section>
 <div class="foot-links">

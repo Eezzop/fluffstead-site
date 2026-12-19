@@ -84,7 +84,7 @@ while `fluffstead-site/vendor/three/` does not exist yet.
 | triangles per frame, shadow pass included | <= 120k | 71k-115k (worst: section 7, high) |
 | poster stills (WebP) | < 120 KB each | see posters/manifest.json |
 | footer scene | <= 30 calls, <= 400 KB extra | 9 calls, 107 KB (pet + hat already cached by the home) |
-| closing scene (setFooter) | scene budgets above | 82-90 calls, ~85-89k triangles (high), +8 KB of Walk clips, 2 stills 84 KB |
+| closing scene (setFooter) | scene budgets above | 82-90 calls, ~85-89k triangles (high), +8 KB of Walk clips, 2 stills 90 KB |
 | frame cost (headless, dpr 1) | 60 fps goal on a mid phone | ~2-3 ms CPU per frame; a real phone test is the owner's |
 
 Quality tiers: `low` = dpr 1, no MSAA, no shadow map (contact shadows), 30 fps cap; `medium` = dpr 1.5, 1024 shadow map refreshed every 2nd frame;
