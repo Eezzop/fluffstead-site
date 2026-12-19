@@ -9,4 +9,4 @@ export const GA_MEASUREMENT_ID = 'G-B9TSZ49FJS';
 export const GA_ALLOWED_HOSTS = ['www.fluffstead.com'];
 // Flip to true only when the game (play.fluffstead.com) really ships analytics with its Privacy tab and the in-game Account deletion:
 // /privacy/ then also describes the game side. While false, the page covers this website only and deletion is by e-mail.
-export const GAME_ANALYTICS_LIVE = false;
+export const GAME_ANALYTICS_LIVE = true;
