@@ -35,7 +35,7 @@ export function webglAvailable(){
 function deadWorld(err){
   const ready = Promise.reject(err); ready.catch(() => {});
   const no = () => {};
-  return {ready, complete: ready, failed: true, setProgress: no, setSection: no, setSafeArea: no, setFooter: no, setActive: no, pointer: no, setMusic: () => Promise.resolve(false), onMusicChange: () => no, musicOn: false, resize: no, dispose: no, stats: () => null, cycleOutfit: no, collectionAnchors: () => [], renderAt: no};
+  return {ready, complete: ready, failed: true, setProgress: no, setSection: no, setSafeArea: no, setFooter: no, loadFooter: () => Promise.resolve(false), setActive: no, pointer: no, setMusic: () => Promise.resolve(false), onMusicChange: () => no, musicOn: false, resize: no, dispose: no, stats: () => null, cycleOutfit: no, collectionAnchors: () => [], renderAt: no};
 }
 
 export function createWorld(canvas, opts = {}){
@@ -132,14 +132,31 @@ export function createWorld(canvas, opts = {}){
       pet.group.position.set(x, 2 * STEP, z); pet.group.rotation.y = (i % 5 - 2) * -.08; pet.group.traverse(o => { if(o.isMesh) o.castShadow = false; });
       pet.setPop(0); scene.add(pet.group); collection.push({pet, mat, i, id: SPECIES[i].id, name: SPECIES[i].name, lit: -1, waving: false});
     });
-    // closing scene crew: same files as the collection (already loaded), real materials, the star wears its crown
-    FOOTER_CREW.forEach((id, k) => {
-      const e = entries[SPECIES.findIndex(s => s.id === id)]; if(!e) return;
-      const p = new Pet(models.instance(e, 'max', id === STAR ? ADULT : CREW), id, {phase: k * .53});
-      if(id === STAR && accEntries.get(FOOTER_HAT)){ const hat = models.accessory(accEntries.get(FOOTER_HAT)); hat.userData.id = FOOTER_HAT; p.setAccessory('hat', hat); }
-      p.group.visible = false; scene.add(p.group); crew.push(p);
-    });
     if(st.renderOnDemand) frame(0);
+  }
+
+  // Closing scene crew, built on demand (the site calls loadFooter() once the visitor has scrolled half way down the page; setFooter(true)
+  // does it too if nobody did). Same files as the collection, so models.load() shares the downloads: no extra bytes, but the crew's
+  // pets, the crown and their animation mixers are not created for a visitor who never reaches the footer.
+  let footerP = null;
+  function loadFooter(){
+    if(st.disposed) return Promise.resolve(false);
+    if(crew.length) return Promise.resolve(true);
+    if(footerP) return footerP;
+    footerP = (async () => {
+      const ids = [...new Set(FOOTER_CREW)];
+      const [entries, hatEntry] = await Promise.all([Promise.all(ids.map(id => load(petFile(id)))), load(FOOTER_HAT + '.glb')]);
+      if(st.disposed) return false;
+      FOOTER_CREW.forEach((id, k) => {
+        const e = entries[ids.indexOf(id)];
+        const p = new Pet(models.instance(e, 'max', id === STAR ? ADULT : CREW), id, {phase: k * .53});
+        if(id === STAR){ const hat = models.accessory(hatEntry); hat.userData.id = FOOTER_HAT; p.setAccessory('hat', hat); }
+        p.group.visible = false; scene.add(p.group); crew.push(p);
+      });
+      if(st.renderOnDemand) frame(0);
+      return true;
+    })().catch(() => { footerP = null; return false; });
+    return footerP;
   }
 
   /* ------------------------------------------------------------ per-frame */
@@ -356,7 +373,9 @@ export function createWorld(canvas, opts = {}){
      * The closing scene (the site's footer): true = the night plaza where the crew wanders, false = back to the story at the current progress.
      * Switches at once (no damping): call it while the canvas is covered or just being uncovered. The safe area still applies.
      */
-    setFooter(on){ on = !!on; if(on === st.footer) return; st.footer = on; st.todS = -1; if(reduced || capture) frame(0); },
+    setFooter(on){ on = !!on; if(on === st.footer) return; st.footer = on; if(on && !crew.length) loadFooter(); st.todS = -1; if(reduced || capture) frame(0); },
+    /** Builds the closing scene's crew (idempotent). Resolves true when the footer scene is complete, false if it cannot be (disposed, files missing). */
+    loadFooter,
     /** false = stop rendering (the canvas is hidden behind opaque page content), true = run again. Reduced motion never runs a loop. */
     setActive(on){ st.active = on !== false; if(st.active){ if(!document.hidden) start(); } else stop(); },
     /** Capture/tests only: deterministic closing-scene still after t seconds of wandering (t = 7 by default, the poster). */

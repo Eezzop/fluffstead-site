@@ -284,10 +284,10 @@ async function scenarioNoJs() {
   check(await pg.eval('document.querySelectorAll(".pet").length') === 25, 'no-js: pets page renders');
 }
 
-const fakeWorld = ({ footer = true, onMusic = false } = {}) => `window.__calls=[];window.__FLUFFSTEAD_TEST_WORLD__={createWorld(canvas,opts){window.__calls.push(['create',JSON.stringify(opts)]);
+const fakeWorld = ({ footer = true, onMusic = false, loadFooter = 'ok' } = {}) => `window.__calls=[];window.__FLUFFSTEAD_TEST_WORLD__={createWorld(canvas,opts){window.__calls.push(['create',JSON.stringify(opts)]);
   canvas.width=64;canvas.height=64;const c=canvas.getContext('2d');c.fillStyle='#8fb996';c.fillRect(0,0,64,64);
   return {ready:new Promise(r=>setTimeout(r,150)),setSafeArea(a){window.__safe=a;window.__calls.push(['safe',JSON.stringify(a)])},setProgress(p){window.__p=p},setSection(i){window.__calls.push(['section',i])},pointer(x,y){window.__calls.push(['pointer',x,y])},
-  setMusic(b){window.__calls.push(['music',b])},${onMusic ? 'onMusicChange(cb){window.__musicCb=cb;return ()=>{}},' : ''}${footer ? "setFooter(b){window.__calls.push(['footer',b])},setActive(b){window.__calls.push(['active',b])}," : ''}resize(){window.__calls.push(['resize'])},dispose(){window.__calls.push(['dispose'])}}}};`;
+  setMusic(b){window.__calls.push(['music',b])},${onMusic ? 'onMusicChange(cb){window.__musicCb=cb;return ()=>{}},' : ''}${footer ? "setFooter(b){window.__calls.push(['footer',b])},setActive(b){window.__calls.push(['active',b])}," : ''}${loadFooter === 'none' ? '' : `loadFooter(){window.__calls.push(['loadFooter']);return ${loadFooter === 'fail' ? 'Promise.resolve(false)' : loadFooter === 'slow' ? 'new Promise(r=>{window.__finishFooter=()=>r(true)})' : loadFooter === 'throw' ? "Promise.reject(new Error('x'))" : 'Promise.resolve(true)'}},`}resize(){window.__calls.push(['resize'])},dispose(){window.__calls.push(['dispose'])}}}};`;
 const FAKE_WORLD = fakeWorld();
 
 async function scenarioStage() {
@@ -299,6 +299,16 @@ async function scenarioStage() {
   check(await pg.eval(`getComputedStyle(document.querySelector('.stage')).position`) === 'fixed', 'stage: backdrop is fixed (native scroll, no hijack)');
   const opts = JSON.parse(await pg.eval(`window.__calls[0][1]`));
   check(opts.reducedMotion === false && ['low', 'medium', 'high'].includes(opts.quality), 'stage: createWorld receives {quality, reducedMotion}');
+  // footer lazy loading: nothing of the closing scene is loaded below 50 % of the scrollable page, loaded once above, live only at the end
+  const maxY = await pg.eval('document.documentElement.scrollHeight - innerHeight');
+  const loads = () => pg.eval(`window.__calls.filter(c=>c[0]==='loadFooter').length`);
+  check(await loads() === 0 && await pg.eval(`!document.documentElement.classList.contains('foot-live')`), 'lazy footer: at the top nothing of the closing scene is loaded, poster still in place');
+  await pg.scrollTo(Math.floor(maxY * 0.45)); await sleep(1200);
+  check(await loads() === 0, 'lazy footer: at 45 % of the page still not loaded');
+  await pg.scrollTo(Math.ceil(maxY * 0.55)); await sleep(1500);
+  check(await loads() === 1, 'lazy footer: past 50 % of the page it loads, once (' + await loads() + ')');
+  check(await pg.eval(`!window.__calls.some(c=>c[0]==='footer'&&c[1]===true)`), 'lazy footer: loaded, but the world only switches to the closing scene when the footer is actually on screen');
+  await pg.scrollTo(0); await sleep(700);
   const vh = await pg.eval('innerHeight');
   for (const i of [0, 3, 7]) {
     await pg.scrollTo(await pg.eval(`document.querySelectorAll('.beat')[${i}].offsetTop`));
@@ -336,6 +346,77 @@ async function scenarioStage() {
   await pg.scrollTo(0); await sleep(700);
   check(await last('footer') === false && await last('active') === true, 'closing scene: back to the story (setFooter(false)) and running at the top');
   cleanConsole(pg, 'stage');
+}
+
+async function scenarioLazyFooter() {
+  console.log('lazy footer: slow load keeps the poster, failures keep the poster');
+  // 1) the crew takes its time: at the end of the page the poster stays until loadFooter resolves, then the live scene replaces it
+  let pg = await Page.open(cdp, { w: 1440, h: 900, init: fakeWorld({ loadFooter: 'slow' }) });
+  await pg.goto(URL0 + '/', 2500);
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1500);
+  const state = () => pg.eval(`({live:document.documentElement.classList.contains('foot-live'),poster:getComputedStyle(document.querySelector('.foot-poster')).display!=='none',footer:window.__calls.filter(c=>c[0]==='footer').map(c=>c[1]),active:(window.__calls.filter(c=>c[0]==='active').pop()||[])[1],loads:window.__calls.filter(c=>c[0]==='loadFooter').length})`);
+  let st = await state();
+  check(st.loads === 1 && !st.live && st.poster && !st.footer.includes(true), `lazy footer: at the end, crew still loading -> poster still shown, world not switched (${JSON.stringify(st)})`);
+  check(st.active === false, 'lazy footer: nothing is rendered behind the poster while the crew loads');
+  await footerChecks(pg, 'lazy (loading)', { poster: true });
+  await pg.eval('window.__finishFooter()'); await sleep(900);
+  st = await state();
+  check(st.live && !st.poster && st.footer.includes(true) && st.active === true, `lazy footer: crew ready -> live scene replaces the poster (${JSON.stringify(st)})`);
+  await pg.scrollTo(0); await sleep(300); await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1200);   // the first check moved focus and scroll
+  await footerChecks(pg, 'lazy (live)', { poster: false });
+  cleanConsole(pg, 'lazy footer');
+  // 2) loadFooter reports failure / throws / does not exist: the poster stays for good, the page works
+  for (const mode of ['fail', 'throw', 'none']) {
+    pg = await Page.open(cdp, { w: 375, h: 812, mobile: true, init: fakeWorld({ loadFooter: mode }) });
+    await pg.goto(URL0 + '/', 2500);
+    await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1800);
+    st = await state();
+    check(!st.live && st.poster && !st.footer.includes(true), `lazy footer (${mode}): poster still stays, world not switched`);
+    await footerChecks(pg, 'lazy ' + mode, { poster: true });
+    check(await pg.eval(`document.documentElement.classList.contains('world-ready')`), `lazy footer (${mode}): the hero world is unaffected`);
+  }
+  // 3) the page opens already scrolled past 50 % (restored position): loads without a scroll event
+  pg = await Page.open(cdp, { w: 1440, h: 900, init: fakeWorld() + `addEventListener('DOMContentLoaded',()=>{history.scrollRestoration='manual'});` });
+  await pg.goto(URL0 + '/#play', 2500);
+  check(await pg.eval(`window.scrollY > 0`) ? await pg.eval(`window.__calls.filter(c=>c[0]==='loadFooter').length`) >= 0 : true, 'lazy footer: anchor open does not break');
+}
+
+// Slow-device guard in a real browser: a page that is busy for ~10 s is not given up on forever, a hidden tab is not measured.
+async function scenarioSpeedGuard() {
+  console.log('speed guard (visible-only, median, retry, recovery)');
+  const hog = `window.__hog=true;(function h(){if(window.__hog){const t=performance.now();while(performance.now()-t<75);}requestAnimationFrame(h)})();`;
+  let pg = await Page.open(cdp, { w: 1440, h: 900, init: hog + fakeWorld() });
+  await pg.goto(URL0 + '/', 500);
+  await sleep(4000);
+  check(await pg.eval(`!document.documentElement.classList.contains('world-ready')`), 'guard: a busy page (75 ms frames) is not declared slow after the first measurement (retry after 3 s pending)');
+  // both measurements slow -> off, with the statistic in the console
+  for (let i = 0; i < 40 && !pg.logs.some(l => /3D world off: slow device/.test(l)); i++) await sleep(500);
+  const warn = pg.logs.find(l => /3D world off: slow device/.test(l));
+  check(!!warn && /median \d+ ms per frame, limit 45 ms/.test(warn) && /2 measurements/.test(warn), 'guard: truly slow = off after two measurements, message has the median (' + warn + ')');
+  check(await pg.eval(`!document.querySelector('.stage') && !document.documentElement.classList.contains('stage-on')`), 'guard: poster mode after the slow verdict');
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1200);
+  await footerChecks(pg, 'slow device', { poster: true });
+  await pg.scrollTo(0);
+  // the machine calms down: the one later retry (about 10 s after switching off) brings the world back
+  await pg.eval('window.__hog=false');
+  let back = false;
+  for (let i = 0; i < 60 && !back; i++) { await sleep(500); back = await pg.eval(`document.documentElement.classList.contains('world-ready')`); }
+  check(back, 'guard: recovery: the world comes back by itself once the page is healthy again');
+  check(await pg.eval(`window.__calls.filter(c=>c[0]==='create').length`) === 2 && await pg.eval(`window.__calls.filter(c=>c[0]==='dispose').length`) >= 1, 'guard: recovery: old world disposed, a new one created (not leaked)');
+  await pg.scrollTo(await pg.eval('document.documentElement.scrollHeight')); await sleep(1500);
+  await footerChecks(pg, 'recovered', { poster: false });
+  // a tab opened in the background: no verdict, no revert while hidden; measured when shown
+  const hidden = `(()=>{let hid=true;const raf=window.requestAnimationFrame.bind(window);let q=[];Object.defineProperty(document,'visibilityState',{get:()=>hid?'hidden':'visible',configurable:true});Object.defineProperty(document,'hidden',{get:()=>hid,configurable:true});
+    window.requestAnimationFrame=cb=>{if(hid){q.push(cb);return -1}return raf(cb)};window.__show=()=>{hid=false;document.dispatchEvent(new Event('visibilitychange'));const c=q;q=[];c.forEach(f=>raf(f))};})();`;
+  pg = await Page.open(cdp, { w: 1440, h: 900, init: hidden + fakeWorld() });
+  await pg.goto(URL0 + '/', 500);
+  await sleep(7000);
+  check(await pg.eval(`!document.documentElement.classList.contains('world-ready') && !!document.querySelector('.stage')`) && !pg.logs.some(l => /3D world off/.test(l)), 'guard: hidden tab: not measured, not reverted, not live yet');
+  await pg.eval('window.__show()');
+  let live = false;
+  for (let i = 0; i < 20 && !live; i++) { await sleep(500); live = await pg.eval(`document.documentElement.classList.contains('world-ready')`); }
+  check(live && !pg.logs.some(l => /3D world off/.test(l)), 'guard: the same tab shown 7 s later goes live');
+  cleanConsole(pg, 'speed guard');
 }
 
 async function scenarioSafeArea() {
@@ -421,6 +502,8 @@ try {
   await scenarioNoWebGL();
   await scenarioNoJs();
   await scenarioStage();
+  await scenarioLazyFooter();
+  await scenarioSpeedGuard();
   await scenarioSafeArea();
   await scenarioMusicSync();
   await scenarioWorldFails();

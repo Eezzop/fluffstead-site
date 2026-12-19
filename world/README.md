@@ -14,6 +14,7 @@ world.setProgress(p);         // p 0..1 over the 8 story sections, from native s
 world.setSection(i);          // 0..7; used if you have no continuous progress, and in reduced motion (jumps to that still)
 world.setSafeArea({top, bottom, left, right});   // CSS px of the canvas covered by page UI (text panel); null = default framing
 world.setFooter(true);        // closing scene (the site footer): the night plaza where FOOTER_CREW wander; false = back to the story. Instant switch
+world.loadFooter();           // builds the closing scene's crew on demand (idempotent, resolves true when ready); the site calls it after 50 % of the page scroll
 world.setActive(false);       // stop the loop while the canvas is hidden behind opaque page content; true = run again
 world.pointer(x, y);          // -1..1 from the canvas centre: tiny camera parallax + the hero egg wobbles
 await world.setMusic(true);   // call inside the click handler; resolves to the real state (the game's generative music engine)
@@ -49,6 +50,7 @@ Portrait posters (`N-portrait.webp`) are rendered with the panel over the top 36
 and the crew of `FOOTER_CREW` (catalog: Biscuit with its crown + Mochi, Pip, Quack, Nibbles) strolling, pausing and wiggling (`createWander` in
 `src/footer-motion.js`: pure, seeded, node-tested: stays on the plaza, keeps apart, walks and rests). The crew are the collection's own files
 (no extra model; they keep their Walk clip, ~2 KB each). The safe area frames the plaza between the site's CTA card and its links.
+The crew is built lazily by `loadFooter()` (the site calls it once the visitor has scrolled past half of the page, in idle time, and keeps the footer's poster still until it resolves true; `setFooter(true)` calls it too if nobody did). The pet files are the same ones the collection loads, so the downloads are shared.
 
 ### Footer runner (separate canvas, kept for the demo; the site no longer uses it)
 
@@ -88,7 +90,7 @@ while `fluffstead-site/vendor/three/` does not exist yet.
 | frame cost (headless, dpr 1) | 60 fps goal on a mid phone | ~2-3 ms CPU per frame; a real phone test is the owner's |
 
 Quality tiers: `low` = dpr 1, no MSAA, no shadow map (contact shadows), 30 fps cap; `medium` = dpr 1.5, 1024 shadow map refreshed every 2nd frame;
-`high` = dpr 2, 2048 shadow map every frame. The site can pick `low` after its 30-frame benchmark.
+`high` = dpr 2, 2048 shadow map every frame. The site can pick `low` after its speed check (`src/js/guard.js`).
 
 ## Face check (accessories, "moustache" marks)
 

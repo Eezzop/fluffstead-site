@@ -59,6 +59,7 @@ for(const [w, h, top, bottom] of [[375, 812, .36, 0], [390, 844, .05, .42]]){
 for(const [w, h, top, bottom] of [[375, 812, .28, .36], [1440, 900, .3, .2]]){
   const {r, logs} = await run('closing', w, h, {port: 8799, cdp: 9359, query: `&safeTop=${top}&safeBottom=${bottom}`});
   console.log(`closing scene ${w}x${h}`);
+  ok(r && r.crewBefore === 0 && r.loaded === true, 'the crew is built on loadFooter(), not before (lazy): ' + (r && r.crewBefore) + ' -> loaded ' + (r && r.loaded));
   ok(r && !r.error && r.footer && r.crew === 5, 'setFooter(true) shows the plaza with 5 pets' + (r && r.error ? ' (' + r.error + ')' : ''));
   ok(r && nonBlank(r.pixels), 'non-blank: sd ' + (r && r.pixels && r.pixels.sd));
   ok(r && r.calls <= BUDGET.calls && r.tris <= BUDGET.tris, `draw calls ${r && r.calls} <= ${BUDGET.calls}, triangles ${r && r.tris} <= ${BUDGET.tris}`);

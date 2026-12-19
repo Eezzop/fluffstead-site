@@ -30,6 +30,7 @@ window.result = (async () => {
     if(mode === 'closing'){   // the site footer: world.setFooter(true) shows the dusk plaza with the wandering crew; setActive pauses the loop
       const w = createWorld(c, {quality: Q.get('q') || 'medium'}); await w.ready; await w.complete;
       if(Q.has('safeTop')) w.setSafeArea({top: Math.round(+Q.get('safeTop') * innerHeight), bottom: Math.round(+(Q.get('safeBottom') || 0) * innerHeight)});
+      r.crewBefore = w.stats().crew; r.loaded = await w.loadFooter();   // lazy: no crew until asked
       w.setFooter(true); await sleep(700); const a = w.stats(); r.footer = a.footer; r.crew = a.crew; r.calls = a.calls; r.tris = a.triangles;
       r.subject = a.subject; r.safeArea = a.safeArea;
       w.setActive(false); await sleep(100); w.renderFooterAt(7); r.pixels = sample(); /* sample in the same task as the render */ const f0 = w.stats().frames; await sleep(600); r.paused = w.stats().frames === f0 && !w.stats().running;

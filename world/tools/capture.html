@@ -15,7 +15,7 @@ const w = createWorld(document.getElementById('c'), {quality: Q.get('q') || 'hig
 window.world = w;
 window.boot = w.ready.then(() => w.complete).then(() => 'ok', e => 'fail: ' + e.message);
 // closing scene: window.footShot(t, safe, view) renders the footer plaza after t seconds of wandering
-window.footShot = async (t, safe, view) => { w.debugView(view || null); w.setSafeArea(safe || null); w.resize(); w.renderFooterAt(t); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return w.stats(); };
+window.footShot = async (t, safe, view) => { await w.loadFooter(); w.debugView(view || null); w.setSafeArea(safe || null); w.resize(); w.renderFooterAt(t); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return w.stats(); };
 window.shot = async (s, outfit, view, safe) => { w.debugView(view || null); w.setSafeArea(safe || null); w.resize(); if(outfit != null){ w.renderAt(s); while(w.cycleOutfit() !== outfit){} } w.renderAt(s); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return w.stats(); };
 </script>
 </body>
